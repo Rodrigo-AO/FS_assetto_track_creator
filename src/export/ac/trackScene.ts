@@ -101,8 +101,19 @@ function timingDummies(index: number, gate: LocalGate, ground: Ground): Kn5Node[
 
 // --------------------------------------------------------------------------- materiales
 
+type Light = Readonly<{ ambient: number; diffuse: number }>;
+
 /** Suelos generados por la app (texturas oscuras, calibradas con estos valores). */
-const SURFACE_LIGHT = { ambient: 0.4, diffuse: 0.45 };
+const SURFACE_LIGHT: Light = { ambient: 0.4, diffuse: 0.45 };
+/**
+ * Asfalto, algo más oscuro que los demás suelos. Medido en AC con parches sobre la recta de
+ * Montmeló (misma luz y exposición): con 0,4 / 0,45 igualaba al asfalto de Kunos visto desde arriba;
+ * con 0,3 / 0,3 queda un 20–25 % más oscuro. Casi todo el brillo lo pone el término difuso: el
+ * especular 0,05 y el ambiente apenas cuentan. El de Kunos (ksMultilayer_fresnel_nm) se oscurece
+ * además en rasante al reflejar el cielo; este es solo difuso.
+ */
+const ASPHALT_LIGHT: Light = { ambient: 0.3, diffuse: 0.3 };
+const SURFACE_LIGHTS: Readonly<Record<SurfaceType, Light>> = { asphalt: ASPHALT_LIGHT, grass: SURFACE_LIGHT, gravel: SURFACE_LIGHT };
 /** Conos: valores de Kunos para objetos; con los de suelo el naranja se veía amarillo in-game. */
 const CONE_LIGHT = { ambient: 0.3, diffuse: 0.25 };
 
@@ -112,7 +123,7 @@ class MaterialLibrary {
   private readonly index = new Map<string, number>();
 
   /** Material ksPerPixel con una textura difusa; devuelve su índice. */
-  diffuse(name: string, image: () => RgbaImage, specular = 0.05, light: Readonly<{ ambient: number; diffuse: number }> = SURFACE_LIGHT): number {
+  diffuse(name: string, image: () => RgbaImage, specular = 0.05, light: Light = SURFACE_LIGHT): number {
     const existing = this.index.get(name);
     if (existing !== undefined) return existing;
     const texture = `${name.toLowerCase()}.dds`;
@@ -128,6 +139,11 @@ class MaterialLibrary {
     });
     this.index.set(name, this.materials.length - 1);
     return this.materials.length - 1;
+  }
+
+  /** Material de un suelo de la app (asfalto, césped, grava). */
+  surface(type: SurfaceType): number {
+    return this.diffuse(`ATC_${type.toUpperCase()}`, () => surfaceTexture(type), 0.05, SURFACE_LIGHTS[type]);
   }
 
   /**
@@ -184,19 +200,30 @@ function surfaceUv(type: SurfaceType): (v: Vec2) => readonly [number, number] {
 }
 
 /**
+ * Altura del suelo final: la del escenario (o plano) más el Desnivelador. En mapa libre deforma el
+ * propio suelo y en un escenario el suyo (sube y baja); sobre un circuito de AC solo puede subir,
+ * con un parche encima de su suelo.
+ */
+function groundModel(scene: Scene, environment: SceneOptions['environment']) {
+  const env = environment ?? null;
+  const relief = rasterizeRelief(scene.relief);
+  const base: Ground = env?.ground ?? FLAT_GROUND;
+  const patchOnly = env !== null && !env.deformsGround;
+  const ground: Ground = !relief.size ? base : patchOnly ? (p) => base(p) + Math.max(0, reliefAt(relief, p)) : (p) => base(p) + reliefAt(relief, p);
+  return { env, relief, base, patchOnly, ground };
+}
+
+/** Altura del suelo sobre la que se apoya todo lo de la pista (conos, líneas, dummies, IA, cámaras). */
+export const sceneGround = (scene: Scene, environment: SceneOptions['environment']): Ground => groundModel(scene, environment).ground;
+
+/**
  * Construye el modelo kn5 de la pista. Las mallas físicas siguen la convención de Kunos:
  * un número seguido de la clave de superficie (`1ROAD_…`, `1GRASS_…`, `1WALL_…`).
  */
 export function buildTrackModel(project: TrackProject, scene: Scene, options: SceneOptions): Kn5Model {
   const lib = new MaterialLibrary();
   const children: Kn5Node[] = [];
-  const env = options.environment ?? null;
-  // Desnivelador: en mapa libre deforma el propio suelo y en un escenario el suyo (sube y baja);
-  // sobre un circuito de AC solo puede subir, con un parche encima de su suelo.
-  const relief = rasterizeRelief(scene.relief);
-  const base: Ground = env?.ground ?? FLAT_GROUND;
-  const patchOnly = env !== null && !env.deformsGround;
-  const ground: Ground = !relief.size ? base : patchOnly ? (p) => base(p) + Math.max(0, reliefAt(relief, p)) : (p) => base(p) + reliefAt(relief, p);
+  const { env, relief, base, patchOnly, ground } = groundModel(scene, options.environment);
   const refine = relief.size ? { step: RELIEF_DRAPE_STEP_M, where: (p: Vec2) => reliefTileHasData(relief, p) } : undefined;
 
   const layers = env?.zones === false ? [] : layoutSurfaces(project, scene, env === null);
@@ -213,7 +240,7 @@ export function buildTrackModel(project: TrackProject, scene: Scene, options: Sc
           : appendGround(mesh, layer.area, 0, uv);
     if (env) {
       lay(surfaceUv(layer.type), ZONE_LIFT_M);
-      const material = lib.diffuse(`ATC_${layer.type.toUpperCase()}`, () => surfaceTexture(layer.type));
+      const material = lib.surface(layer.type);
       children.push(...meshNodes(`1${key}_${layer.role.toUpperCase()}`, mesh, material, true));
     } else if (useSatellite) {
       const { min, max, image } = options.satellite!;
@@ -221,7 +248,7 @@ export function buildTrackModel(project: TrackProject, scene: Scene, options: Sc
       children.push(...meshNodes(`1${key}_BASE`, mesh, lib.diffuse('ATC_SATELLITE', () => image), true));
     } else {
       lay(surfaceUv(layer.type));
-      const material = lib.diffuse(`ATC_${layer.type.toUpperCase()}`, () => surfaceTexture(layer.type));
+      const material = lib.surface(layer.type);
       children.push(...meshNodes(`1${key}_${layer.role.toUpperCase()}`, mesh, material, true));
     }
   }
@@ -230,7 +257,7 @@ export function buildTrackModel(project: TrackProject, scene: Scene, options: Sc
     const surface = project.baseSurface;
     const patch = new MeshData();
     if (appendReliefPatch(patch, relief, base, surfaceUv(surface))) {
-      const material = lib.diffuse(`ATC_${surface.toUpperCase()}`, () => surfaceTexture(surface));
+      const material = lib.surface(surface);
       children.push(...meshNodes(`1${SURFACES[surface].physics.key}_RELIEF`, patch, material, true));
     }
   }

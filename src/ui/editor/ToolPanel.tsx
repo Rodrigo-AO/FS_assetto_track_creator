@@ -278,6 +278,10 @@ function GatesPanel({ kind }: { kind: 'startFinish' | 'sectors' }) {
   return (
     <div className="stack">
       <p className="muted panel-text">Cada línea divide la vuelta en un sector más (se numeran por su posición desde la salida).</p>
+      <p className="muted panel-text">
+        Al exportar se genera además la línea de IA desde el trazado: con ella el delta de AC compara cada vuelta con la mejor
+        cada 1,5 m, y la repetición tiene cámaras TV (F3).
+      </p>
       {ordered.length > 0 && (
         <ul className="sector-list">
           {ordered.map((s, i) => (

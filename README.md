@@ -23,7 +23,9 @@ Abre http://localhost:5173. Para instalar las pistas directamente en el juego, l
 5. **Brush**: arrastra para esparcir **arena** o **grava**, con el tamaño que elijas. Funciona como el pincel de máscaras de Lightroom: lo pintado aparece mientras arrastras y repasar (también sin soltar) ensucia más. El pincel se difumina desde el centro, que deja el 75 % de una pasada completa. En AC reduce el agarre en tres niveles según lo cargada que esté la zona y ensucia los neumáticos. En modo *Borrar* quita las pasadas que toque el pincel.
 6. **Desnivelador** (*Positivo* / *Negativo*): sube o baja el suelo por donde arrastras, igual que el Brush. Una pasada deja ±7,5 cm en el centro y el desnivel queda entre −1 m y 5 m. En el mapa libre y en los escenarios 3D (Isla Mágica, ETSI) se deforma el propio suelo, conservando su textura. Sobre los circuitos de AC solo se puede subir: se añade un parche sobre su suelo, porque sus kn5 no se modifican.
 7. **Vista topográfica** (botón en los ajustes del Desnivelador): cambia el satélite por el desnivel a color, con escala fija: verde el suelo original, azul −1 m y rojo 5 m. Solo se ve con el Desnivelador activo.
-8. **Exportar** → *Instalar en Assetto Corsa* o *Descargar ZIP*.
+8. **Exportar** → *Instalar en Assetto Corsa* o *Descargar ZIP*. Con trazado, la pista lleva además:
+   - **Línea de IA** (`ai/fast_lane.ai`) generada desde el eje: un punto cada 1,5 m, empezando en la salida/meta. Con ella funcionan el delta de AC (la app *Performance Delta* compara cada vuelta con la mejor punto a punto, y así se ve dónde se gana y se pierde tiempo), el orden en carrera y la IA.
+   - **Cámaras TV** para la repetición: dos juegos, *TV 1* (a pie de pista) y *TV 2* (elevadas), en el exterior de las curvas. Se activan con F3.
 
 **Editar circuito** (menú principal): elige el .zip de un circuito exportado (el de *Descargar ZIP*, o la carpeta de la pista comprimida) y se abre de nuevo en el editor. La exportación guarda el proyecto en `atc/project.json`, con la firma de la app y la versión del formato. Un .zip que no sea un circuito de Assetto Track Creator da un error.
 

@@ -188,7 +188,7 @@ describe('exportación a Assetto Corsa', () => {
     const files = buildTrackFiles(ovalProject(), { trackId: 'atc_test', perimeterWalls: true, satellite: null });
     expect(Object.keys(files).sort()).toEqual(
       ['atc_test.kn5', 'data/map.ini', 'data/surfaces.ini', 'map.png', PROJECT_FILE, 'ui/outline.png', 'ui/preview.png', 'ui/ui_track.json',
-        EXT_CONFIG_FILE, CONE_SCRIPT_FILE].sort(),
+        EXT_CONFIG_FILE, CONE_SCRIPT_FILE, 'ai/fast_lane.ai', 'data/cameras.ini', 'data/cameras_1.ini'].sort(),
     );
     const names = readKn5NodeNames(files['atc_test.kn5']);
     for (const expected of ['1ROAD_TRACK_0', '1ROAD_BASE_0', '1GRAVEL_ZONES_0', '1WALL_LIMIT_0', 'CONES_BLUE_0_0',

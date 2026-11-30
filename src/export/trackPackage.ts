@@ -6,15 +6,18 @@ import { mergeSurfacesIni, type CircuitEnvironment } from '../domain/presets/cir
 import { circuitPresetById } from '../domain/presets/presets';
 import { rasterizeRelief } from '../domain/relief/relief';
 import { groundFromTerrain, type TerrainGrid } from '../domain/presets/terrain';
-import type { LocalGate } from '../domain/track/gates';
+import { gateTrackPosition, type LocalGate } from '../domain/track/gates';
 import type { TrackProject } from '../domain/project/types';
 import { encodePng } from './binary/png';
+import { AI_SPLINE_FILE, buildAiSpline, encodeAiSpline } from './ac/aiSpline';
+import { cameraFiles } from './ac/cameras';
 import { conePenaltyFiles } from './ac/conePenalties';
 import { writeKn5 } from './ac/kn5';
 import { readKn5 } from './ac/kn5Reader';
 import { deformSceneGround } from './ac/sceneGround';
+import type { Ground } from './ac/meshes';
 import { mapAssets, surfacesIni, uiTrackJson, withConePhysics } from './ac/trackFiles';
-import { buildTrackModel, PHYSICS_CONE_PREFIX, type SatelliteTexture } from './ac/trackScene';
+import { buildTrackModel, PHYSICS_CONE_PREFIX, sceneGround, type SatelliteTexture, type SceneOptions } from './ac/trackScene';
 import { PROJECT_FILE, projectFileJson } from './projectFile';
 
 export { PROJECT_FILE };
@@ -117,6 +120,20 @@ function presetKn5(kn5: Uint8Array, scene: Scene): Uint8Array {
   return writeKn5(deformSceneGround(readKn5(kn5), rasterizeRelief(scene.relief)));
 }
 
+/**
+ * Línea de IA y cámaras TV, generadas desde el eje (sin trazado no hay ninguna de las dos). En un
+ * circuito cerrado la línea empieza en la salida/meta: la posición normalizada 0 de AC (y con ella
+ * el delta frente a la mejor vuelta) coincide así con el inicio de la vuelta cronometrada.
+ */
+function trackLineFiles(scene: Scene, ground: Ground): TrackFiles {
+  const { track } = scene;
+  if (!track) return {};
+  const start = track.closed && scene.startFinish ? gateTrackPosition(track, scene.startFinish) : 0;
+  const spline = buildAiSpline(track, start, ground);
+  const cameras = Object.entries(cameraFiles(track, spline, scene.area, ground)).map(([path, body]) => [path, text(body)]);
+  return { [AI_SPLINE_FILE]: encodeAiSpline(spline), ...Object.fromEntries(cameras) };
+}
+
 /** Todos los archivos de la carpeta `content/tracks/<id>` (rutas relativas a esa carpeta). */
 export function buildTrackFiles(project: TrackProject, options: ExportOptions): TrackFiles {
   const scene = buildScene(project);
@@ -126,12 +143,15 @@ export function buildTrackFiles(project: TrackProject, options: ExportOptions): 
   const preset = options.preset ?? null;
   const circuit = options.circuit ?? null;
   const terrain = circuit?.terrain ?? preset?.terrain ?? null;
+  // El suelo de un escenario es nuestro y se deforma; el de un circuito de AC, no.
+  const environment: SceneOptions['environment'] = terrain
+    ? { ground: groundFromTerrain(terrain), zones: circuit === null, deformsGround: circuit === null }
+    : null;
   const model = buildTrackModel(project, scene, {
     pitCount: PIT_COUNT,
     perimeterWalls: options.perimeterWalls,
     satellite: terrain ? null : options.satellite,
-    // El suelo de un escenario es nuestro y se deforma; el de un circuito de AC, no.
-    environment: terrain ? { ground: groundFromTerrain(terrain), zones: circuit === null, deformsGround: circuit === null } : null,
+    environment,
   });
   const maps = mapAssets(scene);
   const widths = scene.track?.samples.map((m) => m.widthLeft + m.widthRight) ?? [0];
@@ -164,6 +184,7 @@ export function buildTrackFiles(project: TrackProject, options: ExportOptions): 
     'ui/preview.png': encodePng(maps.preview),
     // Identifica la pista como creada por esta app y permite reabrirla con «Editar circuito».
     [PROJECT_FILE]: text(projectFileJson(project, options.trackId)),
+    ...trackLineFiles(scene, sceneGround(scene, environment)),
     // Conos sin colisión: +2 s por cono tocado (script de CSP). Los derribables no lo llevan.
     ...Object.fromEntries(
       Object.entries(project.conesCollidable ? {} : conePenaltyFiles([...scene.cones, ...scene.autoCones])).map(([path, body]) => [path, text(body)]),
