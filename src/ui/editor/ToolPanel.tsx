@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { circuitPresetById, presetAssets, presetById, type CircuitPreset } from '../../domain/presets/presets';
 import { DIRT_MATERIALS, DIRT_SPECS } from '../../domain/dirt/dirt';
 import { RELIEF_MAX_M, RELIEF_MIN_M, RELIEF_STEP_M } from '../../domain/relief/relief';
@@ -13,8 +13,11 @@ import { SURFACES, SURFACE_TYPES } from '../../domain/surfaces/surfaceTypes';
 import { useEditorStore, type TrackMode } from '../../state/editorStore';
 import { useProjectStore } from '../../state/projectStore';
 import { CloseIcon, TrashIcon } from '../icons';
+import { Field, NumberInput } from './fields';
 import { useScene } from './sceneContext';
 import { TrackPresetsPanel } from './TrackPresetsPanel';
+import { TreesPanel, TyreWallsPanel } from './SceneryPanels';
+import { PassagesPanel } from './PassagesPanel';
 import { TOOLS } from './Toolbar';
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -23,34 +26,6 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
       <span>{label}</span>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <span className="field-label">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function NumberInput({ value, min, max, step, onCommit }: { value: number; min: number; max: number; step: number; onCommit: (v: number) => void }) {
-  return (
-    <input
-      className="input"
-      type="number"
-      key={value}
-      defaultValue={Math.round(value * 100) / 100}
-      min={min}
-      max={max}
-      step={step}
-      onBlur={(e) => {
-        const v = Number(e.target.value);
-        if (Number.isFinite(v) && v !== value) onCommit(Math.min(max, Math.max(min, v)));
-      }}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-    />
   );
 }
 
@@ -226,6 +201,7 @@ function TrackPanel() {
 function ConesPanel() {
   const { coneColor, set } = useEditorStore();
   const cones = useProjectStore((s) => s.project.cones);
+  const removedAuto = useProjectStore((s) => s.project.track.removedCones?.length ?? 0);
   const collidable = useProjectStore((s) => s.project.conesCollidable);
   const commit = useProjectStore((s) => s.commit);
   return (
@@ -247,6 +223,13 @@ function ConesPanel() {
           : `Los conos se atraviesan y cada cono tocado suma ${CONE_PENALTY_S} s a la vuelta (aviso en pantalla; necesita Custom Shaders Patch).`}{' '}
         Afecta a todos los conos, también a los automáticos.
       </p>
+      <p className="muted panel-text">
+        Clic derecho en un cono para quitarlo, también en los automáticos. Los automáticos quitados vuelven si cambias la separación entre conos o
+        el trazado los mueve de sitio.
+      </p>
+      <button className="btn btn-sm" disabled={!removedAuto} onClick={() => commit(actions.restoreAutoCones)}>
+        Restaurar {removedAuto} conos automáticos quitados
+      </button>
       <button className="btn btn-sm btn-danger" disabled={!cones.length} onClick={() => commit(actions.clearCones)}>
         <TrashIcon size={14} /> Quitar {cones.length} conos manuales
       </button>
@@ -458,6 +441,9 @@ export function ToolPanel() {
     surface: <SurfacePanel />,
     brush: <BrushPanel />,
     relief: <ReliefPanel />,
+    tyreWalls: <TyreWallsPanel />,
+    trees: <TreesPanel />,
+    passages: <PassagesPanel />,
   }[tool];
   return (
     <aside className={`tool-panel ${collapsed ? 'tool-panel-shifted' : ''}`}>

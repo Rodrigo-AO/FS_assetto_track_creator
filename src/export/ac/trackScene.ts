@@ -1,7 +1,7 @@
 import { CONE_COLORS, CONE_SPECS } from '../../domain/cones/coneSpecs';
 import { leftNormal, scale, sub, type Vec2 } from '../../domain/geometry/vec2';
 import type { Scene } from '../../domain/project/scene';
-import type { ConeColor, SurfaceType, TrackProject } from '../../domain/project/types';
+import type { ConeColor, SurfaceType, TrackProject, TreeKind } from '../../domain/project/types';
 import { SURFACES } from '../../domain/surfaces/surfaceTypes';
 import { pointAt } from '../../domain/track/centerline';
 import { gateCenter, gateForward, gateTrackPosition, type LocalGate } from '../../domain/track/gates';
@@ -14,7 +14,10 @@ import { appendDirtDecal, appendDirtPhysics, dirtDecalImage } from './dirtMeshes
 import { appendReliefPatch } from './reliefMeshes';
 import { rasterizeRelief, reliefAt, reliefTileHasData } from '../../domain/relief/relief';
 import { DIRT_MATERIALS, DIRT_SPECS, rasterizeDirt } from '../../domain/dirt/dirt';
-import { coneTexture, solidTexture, SURFACE_TILE_METERS, surfaceTexture } from './textures';
+import { barkTexture, coneTexture, foliageTexture, rubberTexture, solidTexture, SURFACE_TILE_METERS, surfaceTexture } from './textures';
+import { hashString } from '../../domain/scenery/random';
+import { TYRE_COLORS, tyreStacks, tyreWallHeight, type TyreColor } from '../../domain/scenery/tyreWalls';
+import { appendTree, appendTrunkCollider, appendTyreStack, appendTyreWallCollider } from './sceneryMeshes';
 
 export interface SatelliteTexture {
   readonly image: RgbaImage;
@@ -116,6 +119,8 @@ const ASPHALT_LIGHT: Light = { ambient: 0.3, diffuse: 0.3 };
 const SURFACE_LIGHTS: Readonly<Record<SurfaceType, Light>> = { asphalt: ASPHALT_LIGHT, grass: SURFACE_LIGHT, gravel: SURFACE_LIGHT };
 /** Conos: valores de Kunos para objetos; con los de suelo el naranja se veía amarillo in-game. */
 const CONE_LIGHT = { ambient: 0.3, diffuse: 0.25 };
+/** Neumáticos y árboles: los mismos valores de objeto que los conos. */
+const OBJECT_LIGHT = CONE_LIGHT;
 
 class MaterialLibrary {
   readonly textures: Kn5Texture[] = [];
@@ -310,6 +315,8 @@ export function buildTrackModel(project: TrackProject, scene: Scene, options: Sc
     children.push(...meshNodes('1WALL_LIMIT', walls, hiddenMaterial, true, false));
   }
 
+  appendScenery(lib, children, scene, ground, hiddenMaterial);
+
   if (scene.markings.length) {
     const paint = new MeshData();
     for (const m of scene.markings) {
@@ -331,4 +338,68 @@ export function buildTrackModel(project: TrackProject, scene: Scene, options: Sc
   }
 
   return { textures: lib.textures, materials: lib.materials, root: { name: 'ATC_ROOT', children } };
+}
+
+// --------------------------------------------------------------------------- escenario decorativo
+
+/** Lado de las casillas en que se agrupan neumáticos y árboles (m): AC descarta las que no ve. */
+const SCENERY_TILE_M = 50;
+
+/** Verdes de la copa por tipo; cada árbol toma uno según su id. */
+const FOLIAGE_TINTS: Readonly<Record<TreeKind, ReadonlyArray<readonly [number, number, number]>>> = {
+  broadleaf: [[66, 100, 40], [82, 112, 46], [56, 86, 34]],
+  conifer: [[38, 70, 42], [48, 80, 46]],
+};
+
+/** Mallas agrupadas por clave (material y casilla). */
+class Buckets {
+  private readonly map = new Map<string, { group: string; mesh: MeshData }>();
+  get(group: string, p: Vec2): MeshData {
+    const key = `${group}|${Math.floor(p.x / SCENERY_TILE_M)}_${Math.floor(p.y / SCENERY_TILE_M)}`;
+    let entry = this.map.get(key);
+    if (!entry) this.map.set(key, (entry = { group, mesh: new MeshData() }));
+    return entry.mesh;
+  }
+  entries(): Array<{ group: string; mesh: MeshData; index: number }> {
+    const counts = new Map<string, number>();
+    return [...this.map.values()].map(({ group, mesh }) => {
+      const index = counts.get(group) ?? 0;
+      counts.set(group, index + 1);
+      return { group, mesh, index };
+    });
+  }
+}
+
+/**
+ * Muros de neumáticos y árboles: mallas visibles por casillas y colisionadores invisibles
+ * (`1WALL_…`, como el muro del perímetro) en la cara de los muros y en los troncos.
+ */
+function appendScenery(lib: MaterialLibrary, children: Kn5Node[], scene: Scene, ground: Ground, hiddenMaterial: number): void {
+  const visuals = new Buckets();
+  const colliders = new MeshData();
+  for (const wall of scene.tyreWalls) {
+    for (const stack of tyreStacks(wall.points, wall.closed, wall.style)) {
+      appendTyreStack(visuals.get(`TYRES_${stack.color.toUpperCase()}`, stack.position), stack.position, wall.layers, ground(stack.position));
+    }
+    appendTyreWallCollider(colliders, wall.points, wall.closed, tyreWallHeight(wall.layers), ground);
+  }
+  for (const tree of scene.trees) {
+    const tints = FOLIAGE_TINTS[tree.kind];
+    const tint = (hashString(tree.id) >>> 8) % tints.length;
+    const baseY = ground(tree.position);
+    appendTree(visuals.get('TREE_TRUNK', tree.position), visuals.get(`TREE_${tree.kind.toUpperCase()}_${tint}`, tree.position), tree, baseY);
+    appendTrunkCollider(colliders, tree, baseY);
+  }
+  const material = (group: string): number => {
+    if (group.startsWith('TYRES_')) {
+      const color = group.slice('TYRES_'.length).toLowerCase() as TyreColor;
+      return lib.diffuse(`ATC_${group}`, () => rubberTexture(TYRE_COLORS[color].rgb), color === 'black' ? 0.08 : 0.15, OBJECT_LIGHT);
+    }
+    if (group === 'TREE_TRUNK') return lib.diffuse('ATC_TREE_TRUNK', barkTexture, 0.02, OBJECT_LIGHT);
+    const [, kind, tint] = group.split('_');
+    const rgb = FOLIAGE_TINTS[kind.toLowerCase() as TreeKind][Number(tint)];
+    return lib.diffuse(`ATC_${group}`, () => foliageTexture(rgb, 71 + Number(tint)), 0.02, OBJECT_LIGHT);
+  };
+  for (const { group, mesh, index } of visuals.entries()) children.push(...meshNodes(`${group}_${index}`, mesh, material(group), false));
+  children.push(...meshNodes('1WALL_SCENERY', colliders, hiddenMaterial, true, false));
 }

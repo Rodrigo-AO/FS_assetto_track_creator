@@ -1,6 +1,6 @@
 import { CircleMarker, Marker } from 'react-leaflet';
 import { CONE_SPECS } from '../../../domain/cones/coneSpecs';
-import { moveCone, removeCone } from '../../../domain/project/actions';
+import { moveCone, removeAutoCone, removeCone } from '../../../domain/project/actions';
 import { useProjectStore } from '../../../state/projectStore';
 import { useEditorStore } from '../../../state/editorStore';
 import { isInsideArea, useScene } from '../../editor/sceneContext';
@@ -19,7 +19,10 @@ function coneRadius(color: string, metersPerPixel: number): number {
   return color === 'orangeBig' ? r * 1.4 : r;
 }
 
-/** Conos automáticos (solo lectura) y manuales (editables con la herramienta de conos). */
+/**
+ * Conos automáticos y manuales. Con la herramienta de conos, los manuales se arrastran y los dos se
+ * quitan con clic derecho (el automático queda anulado en su sitio; ver withoutRemovedCones).
+ */
 export function ConesLayer() {
   const scene = useScene();
   const metersPerPixel = useMetersPerPixel();
@@ -40,11 +43,23 @@ export function ConesLayer() {
     <>
       {scene.autoCones.map((c, i) => (
         <CircleMarker
-          key={`auto-${i}`}
+          // Leaflet solo lee `interactive` al crear el círculo: se rehace al abrir o cerrar la herramienta.
+          key={`auto-${i}-${editable}`}
           pane="cones"
           center={localToL(scene, c.position)}
           radius={radius(c.color)}
-          interactive={false}
+          interactive={editable}
+          bubblingMouseEvents={false}
+          eventHandlers={
+            editable
+              ? {
+                  contextmenu: (e) => {
+                    stopContextMenu(e);
+                    commit((p) => removeAutoCone(p, scene.projection.toLatLng(c.position)));
+                  },
+                }
+              : undefined
+          }
           pathOptions={{ color: '#000000', weight: 1, fillColor: CONE_SPECS[c.color].mapColor, fillOpacity: 1, ...(off(c.position) ? OFF_CIRCUIT : {}) }}
         />
       ))}

@@ -92,3 +92,37 @@ export function solidTexture(rgb: readonly [number, number, number]): RgbaImage 
   for (let i = 0; i < 16; i++) data.set([...rgb, 255], i * 4);
   return { width: 4, height: 4, data };
 }
+
+const OBJECT_TEXTURE_SIZE = 128;
+
+/** Textura con ruido sobre un color base (grano fino y manchas), para objetos del escenario. */
+function noisyTexture(
+  base: readonly [number, number, number],
+  seed: number,
+  { blotch, grain, cells = 8, streaks = 0 }: { blotch: number; grain: number; cells?: number; streaks?: number },
+): RgbaImage {
+  const size = OBJECT_TEXTURE_SIZE;
+  const random = rng(seed);
+  const coarse = tileableNoise(size, cells, random);
+  // Vetas verticales (corteza): ruido que solo varía en horizontal.
+  const columns = streaks ? tileableNoise(size, 32, random) : null;
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const x = i % size;
+    let shade = (coarse[i] - 0.5) * 2 * blotch + (random() - 0.5) * grain;
+    if (columns) shade += (columns[x] - 0.5) * 2 * streaks;
+    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.max(0, Math.min(255, Math.round(base[c] + shade * (base[c] / 128 + 0.3))));
+    data[i * 4 + 3] = 255;
+  }
+  return { width: size, height: size, data };
+}
+
+/** Goma de neumático (o pintura sobre goma): casi uniforme, con algo de desgaste. */
+export const rubberTexture = (rgb: readonly [number, number, number]): RgbaImage => noisyTexture(rgb, 53, { blotch: 6, grain: 10 });
+
+/** Corteza: marrón con vetas verticales. */
+export const barkTexture = (): RgbaImage => noisyTexture([92, 72, 54], 61, { blotch: 10, grain: 18, streaks: 16 });
+
+/** Follaje: verde con manchas de luz y sombra entre las hojas. */
+export const foliageTexture = (rgb: readonly [number, number, number], seed: number): RgbaImage =>
+  noisyTexture(rgb, seed, { blotch: 22, grain: 30, cells: 16 });

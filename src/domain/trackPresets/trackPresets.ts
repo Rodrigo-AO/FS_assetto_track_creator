@@ -116,6 +116,8 @@ export function applyTrackPreset(p: TrackProject, preset: TrackPreset, placement
       })),
       closed: layout.closed,
       symmetric: layout.anchors.every((a) => a.left === a.right),
+      // Conos quitados a mano del trazado anterior: no valen para el nuevo.
+      removedCones: undefined,
       // Los conos del preset son los de verdad: los automáticos se sumarían encima.
       autoCones: false,
       startOffset: layout.startOffset,

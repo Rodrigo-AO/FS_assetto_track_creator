@@ -5,7 +5,8 @@ import { buildScene, type Scene } from '../domain/project/scene';
 import { mergeSurfacesIni, type CircuitEnvironment } from '../domain/presets/circuit';
 import { circuitPresetById } from '../domain/presets/presets';
 import { rasterizeRelief } from '../domain/relief/relief';
-import { groundFromTerrain, type TerrainGrid } from '../domain/presets/terrain';
+import { sceneryOnTrack, TREE_WARNING_COUNT } from '../domain/scenery/trees';
+import { groundFromTerrain, heightAt, type TerrainGrid } from '../domain/presets/terrain';
 import { gateTrackPosition, type LocalGate } from '../domain/track/gates';
 import type { TrackProject } from '../domain/project/types';
 import { encodePng } from './binary/png';
@@ -13,8 +14,9 @@ import { AI_SPLINE_FILE, buildAiSpline, encodeAiSpline } from './ac/aiSpline';
 import { cameraFiles } from './ac/cameras';
 import { conePenaltyFiles } from './ac/conePenalties';
 import { writeKn5 } from './ac/kn5';
+import { barrierTest, cutKn5 } from './ac/kn5Cut';
 import { readKn5 } from './ac/kn5Reader';
-import { deformSceneGround } from './ac/sceneGround';
+import { deformSceneGround, SCENE_GROUND_PREFIXES } from './ac/sceneGround';
 import type { Ground } from './ac/meshes';
 import { mapAssets, surfacesIni, uiTrackJson, withConePhysics } from './ac/trackFiles';
 import { buildTrackModel, PHYSICS_CONE_PREFIX, sceneGround, type SatelliteTexture, type SceneOptions } from './ac/trackScene';
@@ -104,6 +106,12 @@ export function exportWarnings(project: TrackProject, scene: Scene): string[] {
   if (scene.startFinish && offTrack(scene.startFinish)) warnings.push('La salida/meta no está sobre el trazado actual: vuelve a colocarla.');
   if (scene.sectors.some((s) => offTrack(s.gate))) warnings.push('Algún sector no está sobre el trazado actual.');
   if (project.sectors.length === 0) warnings.push('Sin sectores: AC mostrará solo el tiempo por vuelta.');
+  const onTrack = sceneryOnTrack(scene);
+  if (onTrack.walls) warnings.push(`${onTrack.walls === 1 ? 'Un muro de neumáticos pisa' : `${onTrack.walls} muros de neumáticos pisan`} la pista: el coche chocará con ellos.`);
+  if (onTrack.trees) warnings.push(`${onTrack.trees === 1 ? 'Un árbol ha quedado' : `${onTrack.trees} árboles han quedado`} sobre la pista (¿has movido el trazado?): tálalos con la herramienta Árboles.`);
+  if (project.trees.length > TREE_WARNING_COUNT) {
+    warnings.push(`Hay ${project.trees.length} árboles: con tantos, AC puede ir lento en equipos modestos.`);
+  }
   if (circuitPresetById(project.preset) && project.relief.some((r) => r.direction === 'lower')) {
     warnings.push('Sobre un circuito de AC el Desnivelador solo puede subir el suelo: lo que baje del suelo original se ignora.');
   }
@@ -114,10 +122,22 @@ export function exportWarnings(project: TrackProject, scene: Scene): string[] {
 const withConesIfCollidable = (project: TrackProject, ini: string): string =>
   project.conesCollidable ? withConePhysics(ini, PHYSICS_CONE_PREFIX) : ini;
 
-/** kn5 del escenario con el Desnivelador aplicado a su suelo (el original si no hay desniveles). */
-function presetKn5(kn5: Uint8Array, scene: Scene): Uint8Array {
-  if (!scene.relief.length) return kn5;
-  return writeKn5(deformSceneGround(readKn5(kn5), rasterizeRelief(scene.relief)));
+/**
+ * kn5 del escenario con el Desnivelador aplicado a su suelo y sin las barreras de las zonas de paso
+ * (el original si no hay ni lo uno ni lo otro). El kn5 del escenario está en el plano local.
+ */
+export function presetKn5(preset: Pick<PresetEnvironment, 'kn5' | 'terrain'>, scene: Scene): Uint8Array {
+  const kn5 = scene.relief.length ? writeKn5(deformSceneGround(readKn5(preset.kn5), rasterizeRelief(scene.relief))) : preset.kn5;
+  if (!scene.passages.length) return kn5;
+  const keys = SCENE_GROUND_PREFIXES.map((k) => k.replace(/^\d+/, ''));
+  const isBarrier = barrierTest(keys, (x, y) => heightAt(preset.terrain, { x, y }));
+  return cutKn5(kn5, scene.passages.map((z) => z.polygon), isBarrier)?.data ?? kn5;
+}
+
+/** models.ini de la pista sobre un circuito: los kn5 recortados por zonas de paso van en su carpeta. */
+function circuitModels(circuit: CircuitEnvironment, trackKn5: string): ModelEntry[] {
+  const cut = new Map((circuit.passageCuts ?? []).map((c) => [c.file, c.replacement]));
+  return [{ file: trackKn5 }, ...circuit.models.map((m) => ({ ...m, file: cut.get(m.file) ?? `../${circuit.acTrack}/${m.file}` }))];
 }
 
 /**
@@ -159,9 +179,9 @@ export function buildTrackFiles(project: TrackProject, options: ExportOptions): 
   // Sobre un circuito, la capa de la app va primero y sus dummies de salida son los únicos
   // (los kn5 del circuito que traen los suyos no se cargan).
   const environmentFiles: TrackFiles = circuit
-    ? { 'models.ini': text(modelsIni([trackKn5, ...circuit.models.map((m) => ({ ...m, file: `../${circuit.acTrack}/${m.file}` }))])) }
+    ? { 'models.ini': text(modelsIni(circuitModels(circuit, trackKn5))) }
     : preset
-      ? { [presetKn5Name(preset.id)]: presetKn5(preset.kn5, scene), 'models.ini': text(modelsIni([presetKn5Name(preset.id), trackKn5])) }
+      ? { [presetKn5Name(preset.id)]: presetKn5(preset, scene), 'models.ini': text(modelsIni([presetKn5Name(preset.id), trackKn5])) }
       : {};
   return {
     ...environmentFiles,

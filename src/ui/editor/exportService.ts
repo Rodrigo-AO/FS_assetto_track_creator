@@ -1,4 +1,6 @@
 import { zipTrackFiles, type TrackFiles } from '../../export/trackPackage';
+import type { Vec2 } from '../../domain/geometry/vec2';
+import type { PassageCut } from '../../domain/presets/circuit';
 
 export interface AcStatus {
   readonly found: boolean;
@@ -36,4 +38,29 @@ export function downloadZip(files: TrackFiles, trackId: string): void {
   a.download = `${trackId}.zip`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export interface PassagesResult {
+  readonly cuts: readonly PassageCut[];
+  /** kn5 del circuito que no se pueden recortar (girados en su models.ini). */
+  readonly skipped: readonly string[];
+}
+
+/**
+ * Zonas de paso sobre un circuito de AC: el servidor recorta copias de sus kn5. Sin `trackId` solo
+ * dice qué archivos cambian; con él escribe las copias en la pista ya instalada.
+ */
+export async function cutCircuitPassages(
+  circuit: { readonly acTrack: string; readonly layout: string },
+  zones: ReadonlyArray<readonly Vec2[]>,
+  trackId?: string,
+): Promise<PassagesResult> {
+  const res = await fetch('/api/ac/passages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ track: circuit.acTrack, layout: circuit.layout, zones, trackId }),
+  });
+  const json = (await res.json()) as PassagesResult & { error?: string };
+  if (!res.ok) throw new Error(json.error ?? `Error HTTP ${res.status}`);
+  return json;
 }
