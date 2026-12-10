@@ -1,11 +1,12 @@
 import { presetById } from '../../domain/presets/presets';
 import { useEditorStore } from '../../state/editorStore';
 import { useProjectStore } from '../../state/projectStore';
+import { MAT_TRACK_ID } from './matTrackService';
 import { useScene } from './sceneContext';
 
 function useHint(): string | null {
   const scene = useScene();
-  const { tool, areaMode, trackMode, brushMode, trackPresetPlacing } = useEditorStore();
+  const { tool, areaMode, trackMode, brushMode, trackPresetPlacing, trackPresetId } = useEditorStore();
   const hasTrack = useProjectStore((s) => s.project.track.anchors.length >= 2);
   const preset = presetById(useProjectStore((s) => s.project.preset));
   switch (tool) {
@@ -25,7 +26,10 @@ function useHint(): string | null {
         freehand: 'Pulsa y dibuja el trazado a mano alzada · mantén Espacio para mover el mapa',
       }[trackMode];
     case 'trackPresets':
-      if (!scene) return 'Carga un circuito en su ubicación real, o delimita un área para colocar un preset donde quieras';
+      if (!scene && trackPresetId === MAT_TRACK_ID && trackPresetPlacing) {
+        return 'Mueve el ratón y haz clic para colocar el circuito del .mat: el área se crea a su alrededor · gíralo desde el panel';
+      }
+      if (!scene) return 'Carga un circuito en su ubicación real, importa un .mat, o delimita un área para colocar un preset donde quieras';
       return trackPresetPlacing
         ? 'Mueve el ratón y haz clic para colocar el circuito · gíralo desde el panel'
         : 'Elige un circuito y cárgalo en su ubicación real, o pulsa «Colocar en el mapa»';

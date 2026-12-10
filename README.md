@@ -16,6 +16,7 @@ Abre http://localhost:5173. Para instalar las pistas directamente en el juego, l
 1. **Crear circuito** → *Delimitar área* (polígono o rectángulo). Fuera del área el mapa se oscurece y se activan el resto de herramientas.
 2. **Track creator**: traza la pista por puntos, con la pluma Bézier o a mano alzada. Ancho de 3 m por defecto (simétrico o por lado, arrastrando los bordes discontinuos) y conos automáticos cada 5 m: azules a la izquierda y amarillos a la derecha.
    **Track presets**: circuitos ya hechos (trazado, conos y salida). *Skidpad* (D4.1) y *Acceleration* (D5.1) según FS Rules 2026, que se colocan con un clic y se giran desde el panel, y tres AutoX que se cargan en su sitio real: *Jerez Parking*, *Jerez Neumáticos* e *Isla Mágica Pruebas de Piloto* (o se colocan donde quieras). Sustituyen el trazado, los conos y las líneas actuales; se puede deshacer y editar después.
+   **Importar circuito .mat** (en Track presets): crea la pista desde un circuito del simulador de tiempo por vuelta (ver [Circuitos desde un .mat](#circuitos-desde-un-mat-simulador-de-tiempo-por-vuelta)).
 3. **Salida / Meta** (obligatoria) y **Sectores**: clic sobre la pista.
 4. **Conos** manuales (azul, amarillo, naranja, naranja grande) y **Tipo de suelo** (asfalto, césped o grava). La opción *Hitbox* de la herramienta Conos afecta a todos los conos:
    - **Activada:** los conos son objetos físicos de AC que el coche derriba y arrastra, con la masa de un cono real (**0,45 kg**). **Requiere Custom Shaders Patch con la física extendida:** la pista exportada la activa en `data/surfaces.ini` (`WAV_PITCH=extended-0` en `[SURFACE_0]` y una sección `[DYNAMIC_OBJECTS_ATC_CONES]` con la masa). Sin CSP, AC no puede abrir una pista con conos derribables.
@@ -26,6 +27,17 @@ Abre http://localhost:5173. Para instalar las pistas directamente en el juego, l
 8. **Exportar** → *Instalar en Assetto Corsa* o *Descargar ZIP*. Con trazado, la pista lleva además:
    - **Línea de IA** (`ai/fast_lane.ai`) generada desde el eje: un punto cada 1,5 m, empezando en la salida/meta. Con ella funcionan el delta de AC (la app *Performance Delta* compara cada vuelta con la mejor punto a punto, y así se ve dónde se gana y se pierde tiempo), el orden en carrera y la IA.
    - **Cámaras TV** para la repetición: dos juegos, *TV 1* (a pie de pista) y *TV 2* (elevadas), en el exterior de las curvas. Se activan con F3.
+
+### Circuitos desde un .mat (simulador de tiempo por vuelta)
+
+*Track presets → Importar circuito .mat…* lee los circuitos del simulador de tiempo por vuelta (`DIN-LaptimeSimulator/Circuitos`, los que carga `Script_Circuito.m`) y los convierte en un Track preset más, que se coloca con un clic y se gira desde el panel. Si aún no hay área, se crea una rectangular alrededor del circuito; si hay una que se puede editar y no cabe, ofrece sustituirla.
+
+- **Formato:** MAT de MATLAB versión 5 (el de `save`, comprimido o no). Lee los vectores `x`, `y` (eje en metros) y, si están, `w_left` / `w_right` (semianchos en metros); también dentro de una estructura (`circuito.x`…). Los `-v7.3` (HDF5) no se leen: guárdalos con `save(..., '-v7')`. `curv` no se usa (la curvatura sale del propio eje) y `z` / `road_slope` no se importan: la pista queda plana y se avisa.
+- **Precisión:** el eje pasa por todos los puntos del archivo (spline cúbica sobre la longitud de arco por cuerdas, la misma parametrización que el simulador) y se ajusta con nodos Bézier hasta **1 cm**, igual que los anchos (pchip, que no se pasa de los datos). El panel muestra la desviación máxima medida punto a punto contra el eje que se exporta, el número de nodos y el radio mínimo. La *Precisión del ajuste* (1 / 5 / 10 cm) cambia exactitud por menos nodos para editar a mano.
+- **Cerrado o abierto:** si el último punto está a menos de 1 m del primero, es un circuito cerrado con la salida/meta en el primer punto. Si no (AutoX con salida y meta separadas), se añaden 30 m de recta de entrada para la parrilla y 30 m de frenada tras la meta, con conos naranjas; la salida es la línea de vuelta de AC y la meta su primer sector, como en *Acceleration*.
+- **Conos:** los automáticos de la app (azules a la izquierda, amarillos a la derecha, cada 5 m por defecto) y dos naranjas grandes en cada extremo de las líneas. Sin anchos en el archivo se usa el *Ancho total* del panel (3 m por defecto).
+- **Avisos:** cruces o tramos que se tocan (sus conos se mezclarían; p. ej. `Skidpad.mat`, mejor el Track preset *Skidpad*), rectas añadidas que pasan cerca del trazado, anchos fuera de 0,5–15 m y desviaciones de más del doble de la tolerancia (p. ej. un cierre con salto en los datos).
+- Código: `src/domain/matTrack/` (lector MAT, interpolación, ajuste Bézier y conversión, con tests); los tests usan también `mat-tracks/*.mat` si están.
 
 **Editar circuito** (menú principal): elige el .zip de un circuito exportado (el de *Descargar ZIP*, o la carpeta de la pista comprimida) y se abre de nuevo en el editor. La exportación guarda el proyecto en `atc/project.json`, con la firma de la app y la versión del formato. Un .zip que no sea un circuito de Assetto Track Creator da un error.
 

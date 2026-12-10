@@ -22,7 +22,7 @@ function dropCrowded(points: readonly Vec2[], minDistance: number): Vec2[] {
 }
 
 /** Dos conos naranjas grandes en cada extremo de la línea de salida/meta, como en Formula Student. */
-function timingCones(gate: LocalGate): PlacedCone[] {
+export function timingCones(gate: LocalGate): PlacedCone[] {
   const offset = scale(gateForward(gate), TIMING_CONE_HALF_GAP_M);
   return [gate.left, gate.right].flatMap((end) => [
     { position: add(end, offset), color: 'orangeBig' as const },

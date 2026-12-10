@@ -720,3 +720,12 @@ p.notice {
   border-radius: 4px;
   background: #4b4f55;
 }
+
+/* Datos del circuito importado de un .mat. */
+.mat-track-info {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--atc-muted);
+}

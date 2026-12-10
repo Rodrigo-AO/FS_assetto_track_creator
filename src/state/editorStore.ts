@@ -1,5 +1,14 @@
 import { create } from 'zustand';
+import type { MatCenterline, MatTrackOptions, MatTrackResult } from '../domain/matTrack/matTrack';
 import type { ConeColor, DirtMaterial, ReliefDirection, SurfaceType } from '../domain/project/types';
+
+/** Circuito cargado de un .mat del simulador: datos del archivo, opciones y resultado. */
+export interface MatTrackImport {
+  readonly fileName: string;
+  readonly centerline: MatCenterline;
+  readonly options: MatTrackOptions;
+  readonly result: MatTrackResult;
+}
 
 export type Screen = 'menu' | 'editor';
 export type ToolId = 'area' | 'cones' | 'startFinish' | 'sectors' | 'surface' | 'brush' | 'relief' | 'track' | 'trackPresets';
@@ -35,6 +44,8 @@ interface EditorState {
   trackPresetId: string;
   trackPresetRotation: number;
   trackPresetPlacing: boolean;
+  /** Circuito importado de un .mat (aparece como un Track preset más). */
+  matTrack: MatTrackImport | null;
   selectedZoneId: string | null;
   exportOpen: boolean;
   /** Barra espaciadora pulsada: el arrastre mueve el mapa aunque la herramienta lo use. */
@@ -65,6 +76,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   trackPresetId: 'skidpad',
   trackPresetRotation: 0,
   trackPresetPlacing: true,
+  matTrack: null,
   selectedZoneId: null,
   exportOpen: false,
   spacePan: false,

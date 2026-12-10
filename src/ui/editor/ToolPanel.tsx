@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { circuitPresetById, presetAssets, presetById, type CircuitPreset } from '../../domain/presets/presets';
 import { DIRT_MATERIALS, DIRT_SPECS } from '../../domain/dirt/dirt';
 import { RELIEF_MAX_M, RELIEF_MIN_M, RELIEF_STEP_M } from '../../domain/relief/relief';
@@ -13,6 +13,7 @@ import { SURFACES, SURFACE_TYPES } from '../../domain/surfaces/surfaceTypes';
 import { useEditorStore, type TrackMode } from '../../state/editorStore';
 import { useProjectStore } from '../../state/projectStore';
 import { CloseIcon, TrashIcon } from '../icons';
+import { Field, NumberInput } from './fields';
 import { useScene } from './sceneContext';
 import { TrackPresetsPanel } from './TrackPresetsPanel';
 import { TOOLS } from './Toolbar';
@@ -23,34 +24,6 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
       <span>{label}</span>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <span className="field-label">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function NumberInput({ value, min, max, step, onCommit }: { value: number; min: number; max: number; step: number; onCommit: (v: number) => void }) {
-  return (
-    <input
-      className="input"
-      type="number"
-      key={value}
-      defaultValue={Math.round(value * 100) / 100}
-      min={min}
-      max={max}
-      step={step}
-      onBlur={(e) => {
-        const v = Number(e.target.value);
-        if (Number.isFinite(v) && v !== value) onCommit(Math.min(max, Math.max(min, v)));
-      }}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-    />
   );
 }
 

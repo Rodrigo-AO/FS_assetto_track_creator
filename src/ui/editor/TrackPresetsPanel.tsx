@@ -1,10 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { CONE_SPECS } from '../../domain/cones/coneSpecs';
 import { presetById } from '../../domain/presets/presets';
-import { applyTrackPresetAtHome, presetOutline, TRACK_PRESETS, trackPresetById, type TrackPreset } from '../../domain/trackPresets/trackPresets';
+import { applyTrackPresetAtHome, presetOutline, TRACK_PRESETS, type TrackPreset } from '../../domain/trackPresets/trackPresets';
 import type { XY } from '../../domain/trackPresets/types';
-import { useEditorStore } from '../../state/editorStore';
+import { useEditorStore, type MatTrackImport } from '../../state/editorStore';
 import { useProjectStore } from '../../state/projectStore';
+import { Field, NumberInput } from './fields';
+import { loadMatTrack, MAT_TRACK_ID, matTrackPreset, updateMatOptions, useSelectedTrackPreset } from './matTrackService';
 import { useScene } from './sceneContext';
 
 /** Miniatura vectorial del circuito: bordes y conos. */
@@ -31,13 +33,83 @@ function Thumbnail({ preset }: { preset: TrackPreset }) {
   );
 }
 
-/** Herramienta «Track presets»: circuitos hechos, en su sitio real o donde se coloquen. */
+const num = (v: number, digits = 1): string => v.toLocaleString('es-ES', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** Error máximo del ajuste que se puede elegir (m): más error, menos nodos para editar a mano. */
+const TOLERANCES: ReadonlyArray<{ value: number; label: string }> = [
+  { value: 0.01, label: '1 cm' },
+  { value: 0.05, label: '5 cm' },
+  { value: 0.1, label: '10 cm' },
+];
+
+/** Datos del circuito del .mat, precisión del ajuste, opciones y avisos. */
+function MatTrackDetails({ mat }: { mat: MatTrackImport }) {
+  const { result, options } = mat;
+  if (!result.ok) return <p className="notice notice-error">{result.error}</p>;
+  const { info, warnings } = result;
+  const width = info.widthRange[0] === info.widthRange[1] || info.widthRange[1] - info.widthRange[0] < 0.005
+    ? `${num(info.widthRange[0], 2)} m`
+    : `${num(info.widthRange[0], 2)}–${num(info.widthRange[1], 2)} m`;
+  return (
+    <div className="stack">
+      <ul className="mat-track-info">
+        <li>
+          {info.closed ? 'Circuito cerrado' : 'Trazado abierto (salida y meta separadas)'} · {num(info.trackLength)} m
+          {!info.closed && ` + ${info.entry} m de entrada y ${info.exit} m de frenada`}
+        </li>
+        <li>
+          {info.points.toLocaleString('es-ES')} puntos en el archivo → {info.anchors} nodos
+        </li>
+        <li>
+          Desviación máxima del eje: <strong>{num(info.maxDeviation * 100, 2)} cm</strong>
+          {info.hasWidths && <> · de los anchos: <strong>{num(info.maxWidthDeviation * 100, 2)} cm</strong></>}
+        </li>
+        <li>
+          Ancho {info.hasWidths ? 'del archivo' : 'por defecto'}: {width}
+          {Number.isFinite(info.minRadius) && ` · radio mínimo ${num(info.minRadius, 2)} m`}
+        </li>
+      </ul>
+      {!info.hasWidths && (
+        <Field label="Ancho total (m)">
+          <NumberInput value={options.defaultWidth} min={1} max={30} step={0.1} onCommit={(v) => updateMatOptions({ defaultWidth: v })} />
+        </Field>
+      )}
+      <Field label="Separación de conos (m)">
+        <NumberInput value={options.coneSpacing} min={1} max={20} step={0.5} onCommit={(v) => updateMatOptions({ coneSpacing: v })} />
+      </Field>
+      <Field label="Precisión del ajuste">
+        <div className="segmented">
+          {TOLERANCES.map((t) => (
+            <button key={t.value} aria-pressed={options.tolerance === t.value} onClick={() => updateMatOptions({ tolerance: t.value })}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </Field>
+      {warnings.length > 0 && (
+        <ul className="notice">
+          {warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Herramienta «Track presets»: circuitos hechos, en su sitio real o donde se coloquen, o desde un .mat. */
 export function TrackPresetsPanel() {
   const scene = useScene();
-  const { trackPresetId, trackPresetRotation, trackPresetPlacing, fitRequest, set, notify } = useEditorStore();
+  const { trackPresetRotation, trackPresetPlacing, matTrack, fitRequest, set, notify } = useEditorStore();
   const commit = useProjectStore((s) => s.commit);
-  const preset = trackPresetById(trackPresetId) ?? TRACK_PRESETS[0];
+  const hasArea = useProjectStore((s) => s.project.area !== null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const preset = useSelectedTrackPreset();
+  const isMat = preset.id === MAT_TRACK_ID;
+  const matPreset = useMemo(() => matTrackPreset(matTrack), [matTrack]);
   const site = preset.home && presetById(preset.home.presetId);
+  // El circuito de un .mat se puede colocar sin área: se crea a su alrededor.
+  const canPlace = scene !== null || (isMat && !hasArea);
 
   const loadAtHome = (): void => {
     const { project } = useProjectStore.getState();
@@ -49,10 +121,26 @@ export function TrackPresetsPanel() {
     notify(`«${preset.name}» cargado en «${site!.name}»`, 'success');
   };
 
+  const cards = matPreset ? [matPreset, ...TRACK_PRESETS] : TRACK_PRESETS;
+
   return (
     <div className="stack">
+      <button className="btn btn-sm" onClick={() => fileInput.current?.click()}>
+        Importar circuito .mat…
+      </button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".mat"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = ''; // permite volver a elegir el mismo archivo
+          if (file) void loadMatTrack(file);
+        }}
+      />
       <div className="track-preset-list">
-        {TRACK_PRESETS.map((t) => (
+        {cards.map((t) => (
           <button
             key={t.id}
             className="preset-card"
@@ -63,13 +151,15 @@ export function TrackPresetsPanel() {
             <span>
               <strong>{t.name}</strong>
               <small>
+                {t.id === MAT_TRACK_ID ? 'Desde .mat · ' : ''}
                 {t.layout.cones.length} conos{t.home && ` · ${presetById(t.home.presetId)?.name}`}
               </small>
             </span>
           </button>
         ))}
       </div>
-      <p className="muted panel-text">{preset.description}</p>
+      {isMat && matTrack ? <MatTrackDetails mat={matTrack} /> : <p className="muted panel-text">{preset.description}</p>}
+      {!isMat && matTrack && !matTrack.result.ok && <p className="notice notice-error">{matTrack.fileName}: {matTrack.result.error}</p>}
       {site && (
         <button className="btn btn-primary" onClick={loadAtHome}>
           Cargar en «{site.name}»
@@ -78,13 +168,14 @@ export function TrackPresetsPanel() {
       <button
         className={`btn btn-sm ${trackPresetPlacing ? 'btn-primary' : ''}`}
         aria-pressed={trackPresetPlacing}
-        disabled={!scene}
+        disabled={!canPlace}
         onClick={() => set({ trackPresetPlacing: !trackPresetPlacing })}
       >
         {trackPresetPlacing ? 'Haz clic en el mapa para colocarlo' : 'Colocar en el mapa'}
       </button>
-      {!scene && <p className="muted panel-text">Para colocarlo donde quieras, delimita primero un área.</p>}
-      {trackPresetPlacing && scene && (
+      {!canPlace && <p className="muted panel-text">Para colocarlo donde quieras, delimita primero un área.</p>}
+      {isMat && !hasArea && <p className="muted panel-text">Sin área delimitada, se crea una rectangular alrededor del circuito al colocarlo.</p>}
+      {trackPresetPlacing && canPlace && (
         <label className="field">
           <span className="field-label">Giro: {trackPresetRotation}°</span>
           <input
