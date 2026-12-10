@@ -48,7 +48,9 @@ export const setArea = (p: TrackProject, area: readonly LatLng[]): TrackProject 
  */
 export function applyPreset(p: TrackProject, preset: PresetSite): TrackProject {
   const name = p.name === createEmptyProject().name ? preset.name : p.name;
-  return { ...p, name, preset: preset.id, area: preset.kind === 'scene' ? preset.polygon : null };
+  // Las zonas de paso son de las barreras de una ubicación concreta: al cambiar de ubicación se van.
+  const passages = preset.id === p.preset ? p.passages : [];
+  return { ...p, name, preset: preset.id, area: preset.kind === 'scene' ? preset.polygon : null, passages };
 }
 
 /** Vuelve al mapa libre conservando el área como editable. */
@@ -331,3 +333,12 @@ export const removeTrees = (p: TrackProject, ids: ReadonlySet<string> | readonly
 };
 
 export const clearTrees = (p: TrackProject): TrackProject => ({ ...p, trees: [] });
+
+// --------------------------------------------------------------------------- zonas de paso
+
+export const addPassage = (p: TrackProject, polygon: readonly LatLng[], id = newId()): TrackProject =>
+  polygon.length >= 3 ? { ...p, passages: [...p.passages, { id, polygon }] } : p;
+
+export const removePassage = (p: TrackProject, id: string): TrackProject => ({ ...p, passages: p.passages.filter((z) => z.id !== id) });
+
+export const clearPassages = (p: TrackProject): TrackProject => ({ ...p, passages: [] });

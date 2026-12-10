@@ -8,6 +8,8 @@ import { buildSurfaceMap, type SurfaceMap } from './surfaceMap';
 import { circuitPresetById } from '../src/domain/presets/presets';
 import { LocalProjection } from '../src/domain/geo/projection';
 import { findAcTracksDir } from './assettoCorsaLocator';
+import { planPassages, writePassages } from './acPassages';
+import type { Ring } from '../src/domain/geometry/polygon';
 
 /** Archivo que marca una pista como generada por esta app (solo esas se sobrescriben). */
 export const OWNERSHIP_MARKER = 'atc/project.json';
@@ -45,6 +47,15 @@ export function installTrack(tracksDir: string, trackId: string, zip: Uint8Array
     writeFileSync(file, data);
   }
   return target;
+}
+
+/** Polígonos del plano válidos ([[{x, y}, …], …]) o null. */
+export function parseZones(raw: unknown): Ring[] | null {
+  if (!Array.isArray(raw) || raw.length > 200) return null;
+  const ok = raw.every(
+    (ring) => Array.isArray(ring) && ring.length >= 3 && ring.length <= 1000 && ring.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
+  );
+  return ok ? (raw as Ring[]).map((ring) => ring.map((p) => ({ x: Number(p.x), y: Number(p.y) }))) : null;
 }
 
 /** API local para instalar la pista exportada directamente en Assetto Corsa. */
@@ -104,6 +115,29 @@ export function acInstallerPlugin(): Plugin {
           const circuit = loadCircuit(tracksDir, q.get('track') ?? '', q.get('layout') ?? '');
           if (!circuit) return sendJson(res, 200, { installed: false, acFound: true });
           sendJson(res, 200, { installed: true, acFound: true, models: circuit.models, skipped: circuit.skipped, surfacesIni: circuit.surfacesIni });
+        } catch (e) {
+          sendJson(res, 400, { error: (e as Error).message });
+        }
+      });
+      // Zonas de paso: recorta copias de los kn5 del circuito. Sin `trackId` solo dice qué cambiaría;
+      // con él (después de instalar la pista) escribe las copias en su carpeta.
+      server.middlewares.use('/api/ac/passages', async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Usa POST' });
+        const tracksDir = findAcTracksDir();
+        if (!tracksDir) return sendJson(res, 404, { error: 'No se encontró Assetto Corsa (define ATC_AC_PATH)' });
+        try {
+          const body = JSON.parse(new TextDecoder().decode(await readBody(req))) as { track?: string; layout?: string; zones?: unknown; trackId?: string };
+          const zones = parseZones(body.zones);
+          if (!zones) return sendJson(res, 400, { error: 'Zonas de paso no válidas' });
+          if (body.trackId !== undefined && !TRACK_ID.test(body.trackId)) return sendJson(res, 400, { error: 'Identificador de pista no válido' });
+          const plan = planPassages(tracksDir, body.track ?? '', body.layout ?? '', zones);
+          if (!plan) return sendJson(res, 404, { error: `El circuito «${body.track}» no está instalado` });
+          if (body.trackId !== undefined) {
+            const target = join(tracksDir, body.trackId);
+            if (!existsSync(join(target, OWNERSHIP_MARKER))) return sendJson(res, 409, { error: 'La pista no está instalada o no es de esta app' });
+            writePassages(target, plan);
+          }
+          sendJson(res, 200, { cuts: plan.cuts.map(({ data: _data, ...c }) => c), skipped: plan.skipped });
         } catch (e) {
           sendJson(res, 400, { error: (e as Error).message });
         }

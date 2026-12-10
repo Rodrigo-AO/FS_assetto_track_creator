@@ -54,6 +54,8 @@ function useHint(): string | null {
       return treeMode === 'erase'
         ? 'Arrastra sobre los árboles para talarlos · mantén Espacio para mover el mapa'
         : 'Arrastra para plantar árboles a la densidad elegida (nunca sobre la pista) · mantén Espacio para mover el mapa';
+    case 'passages':
+      return 'Dibuja un polígono donde la pista cruce una barrera del modelo 3D · doble clic o Enter para cerrar · clic derecho en una zona para quitarla';
     case 'surface':
       return 'Dibuja un polígono con el suelo elegido · doble clic o Enter para cerrar · clic en una zona para editarla';
     default:

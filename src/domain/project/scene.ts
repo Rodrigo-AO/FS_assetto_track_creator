@@ -52,6 +52,8 @@ export interface Scene {
   readonly sectors: readonly SceneSector[];
   readonly tyreWalls: readonly LocalTyreWall[];
   readonly trees: readonly LocalTree[];
+  /** Zonas de paso en el plano local (en un circuito de AC, su plano: x = X, y = −Z). */
+  readonly passages: ReadonlyArray<{ readonly id: string; readonly polygon: readonly Vec2[] }>;
 }
 
 export function toLocalGate(projection: Projection, g: Gate): LocalGate {
@@ -103,5 +105,6 @@ export function buildScene(project: TrackProject): Scene | null {
     sectors: orderSectors(track, startFinish, sectors, (s) => s.gate),
     tyreWalls: (project.tyreWalls ?? []).map((w) => ({ ...w, points: w.points.map((p) => projection.toLocal(p)) })),
     trees: (project.trees ?? []).map((t) => ({ ...t, position: projection.toLocal(t.position) })),
+    passages: (project.passages ?? []).map((z) => ({ id: z.id, polygon: z.polygon.map((p) => projection.toLocal(p)) })),
   };
 }

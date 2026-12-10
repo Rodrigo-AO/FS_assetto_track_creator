@@ -109,6 +109,13 @@ export const TyreWallIcon = icon(
     <rect x="8" y="9.5" width="8" height="3.5" rx="1.75" />
   </>,
 );
+export const PassageIcon = icon(
+  <>
+    <rect x="2" y="9" width="6" height="6" rx="1" />
+    <rect x="16" y="9" width="6" height="6" rx="1" />
+    <path d="M12 20V4M9 7l3-3 3 3" />
+  </>,
+);
 export const TreeIcon = icon(
   <>
     <path d="M12 3c3.5 0 6 2.6 6 5.6 0 1.4-.5 2.4-1.2 3.2.8.7 1.2 1.6 1.2 2.7 0 2.2-2 3.5-4.2 3.5h-3.6C8 18 6 16.7 6 14.5c0-1.1.4-2 1.2-2.7C6.5 11 6 10 6 8.6 6 5.6 8.5 3 12 3z" />

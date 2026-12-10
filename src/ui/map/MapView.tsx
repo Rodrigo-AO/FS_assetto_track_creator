@@ -25,6 +25,7 @@ import { TrackTool } from './tools/TrackTool';
 import { MarkingsLayer } from './layers/MarkingsLayer';
 import { TreesLayer, TyreWallsLayer } from './layers/SceneryLayer';
 import { TreeTool, TyreWallTool } from './tools/SceneryTools';
+import { PassagesLayer, PassageTool } from './tools/PassageTool';
 
 /** Vista inicial por defecto: Sevilla (sede de ARUS). */
 const DEFAULT_CENTER: LPoint = [37.4125, -6.0045];
@@ -74,6 +75,7 @@ export function MapView() {
         <TrackLayer />
         <TyreWallsLayer />
         <TreesLayer />
+        {tool !== 'passages' && <PassagesLayer />}
         <MarkingsLayer />
         <GatesLayer />
         <ConesLayer />
@@ -88,6 +90,7 @@ export function MapView() {
         {tool === 'relief' && <ReliefTool />}
         {tool === 'tyreWalls' && <TyreWallTool />}
         {tool === 'trees' && <TreeTool />}
+        {tool === 'passages' && <PassageTool />}
         <SearchBox />
       </MapContainer>
       <CircuitLegend />

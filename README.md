@@ -26,7 +26,8 @@ Abre http://localhost:5173. Para instalar las pistas directamente en el juego, l
 7. **Vista topográfica** (botón en los ajustes del Desnivelador): cambia el satélite por el desnivel a color, con escala fija: verde el suelo original, azul −1 m y rojo 5 m. Solo se ve con el Desnivelador activo.
 8. **Muros de neumáticos**: haz clic para trazar un muro de neumáticos apilados (doble clic o Enter para terminar), o pulsa *Rodear la pista con neumáticos* para poner uno a cada lado a la distancia que elijas. Se elige cuántos neumáticos por pila (1–5) y la pintura (negro, rojo y blanco, blanco). Clic en un muro para cambiarlo, moverle los puntos o borrarlo (Supr).
 9. **Árboles**: pincel que planta árboles (frondosos, coníferas o mezcla) a la altura y densidad elegidas, o los tala en modo *Talar*. *Plantar junto al borde del área* llena una franja junto al límite. Nunca se plantan sobre la pista ni a menos de la distancia mínima, ni encima de muros o conos.
-10. **Exportar** → *Instalar en Assetto Corsa* o *Descargar ZIP*. Con trazado, la pista lleva además:
+10. **Zonas de paso** (solo con una ubicación 3D: escenario o circuito de AC): dibuja un polígono donde tu pista tenga que cruzar un muro, una valla o neumáticos del modelo original, y al exportar se quitan. Clic derecho en una zona para quitarla. Ver [Zonas de paso](#zonas-de-paso).
+11. **Exportar** → *Instalar en Assetto Corsa* o *Descargar ZIP*. Con trazado, la pista lleva además:
    - **Línea de IA** (`ai/fast_lane.ai`) generada desde el eje: un punto cada 1,5 m, empezando en la salida/meta. Con ella funcionan el delta de AC (la app *Performance Delta* compara cada vuelta con la mejor punto a punto, y así se ve dónde se gana y se pierde tiempo), el orden en carrera y la IA.
    - **Cámaras TV** para la repetición: dos juegos, *TV 1* (a pie de pista) y *TV 2* (elevadas), en el exterior de las curvas. Se activan con F3.
 
@@ -51,6 +52,16 @@ Decoran la pista para que no parezca plana. Se generan como mallas propias, sin 
 - **Peso:** unos 130 vértices por pila de tres neumáticos y 100–200 por árbol. Rodear el AutoX FSMost (1,7 km de muro, 2 900 pilas) deja un kn5 de unos 27 MB. Más de 2 500 árboles avisa al exportar.
 - **Avisos al exportar:** muros que pisan la pista y árboles que han quedado sobre ella tras mover el trazado.
 - Código: `src/domain/scenery/` (colocación, con tests) y `src/export/ac/sceneryMeshes.ts` (mallas).
+
+### Zonas de paso
+
+Los escenarios 3D y los circuitos de AC traen sus propias barreras (muros de hormigón, vallas, neumáticos, gradas). Una zona de paso las quita dentro de un polígono para que la pista pueda pasar por ahí. Funciona con cualquier kn5, sin saber nada del circuito concreto:
+
+- **Qué se quita:** las mallas de colisión `WALL` de AC, y de las visibles, todo lo que sobresale más de 25 cm del suelo físico (muros, vallas, neumáticos, carteles, gradas, árboles) y las caras hacia abajo que lo acompañan. El suelo, los pianos, las líneas pintadas y la hierba baja se quedan.
+- **Cómo se corta:** los objetos pequeños (hasta 12 m de diagonal: un neumático, un bloque, un árbol) con el centro dentro se quitan enteros. Lo demás se corta justo en el borde de la zona, interpolando UV y normales, así que la barrera queda intacta fuera.
+- **Escenarios 3D:** el kn5 del escenario se exporta ya recortado (también en el ZIP).
+- **Circuitos de AC:** el circuito instalado no se toca. Al *Instalar en Assetto Corsa*, el servidor local copia los kn5 afectados ya recortados en la carpeta de la pista (`atc_cut_<archivo>.kn5`) y el `models.ini` los carga en lugar de los originales. Pueden ser copias grandes: si la zona toca el kn5 principal de Hockenheim son 149 MB. Con *Descargar ZIP* las zonas no se aplican (el diálogo lo avisa).
+- Código: `src/export/ac/kn5Cut.ts` (recorte sobre los bytes del kn5, con tests) y `server/acPassages.ts`.
 
 **Editar circuito** (menú principal): elige el .zip de un circuito exportado (el de *Descargar ZIP*, o la carpeta de la pista comprimida) y se abre de nuevo en el editor. La exportación guarda el proyecto en `atc/project.json`, con la firma de la app y la versión del formato. Un .zip que no sea un circuito de Assetto Track Creator da un error.
 

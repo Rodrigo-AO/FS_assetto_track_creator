@@ -68,6 +68,15 @@ export interface Tree {
   readonly height: number;
 }
 
+/**
+ * Zona de paso: dentro del polígono se quitan las barreras del escenario 3D o del circuito de AC
+ * en el que se construye la pista (muros, vallas, neumáticos), para poder pasar por ahí.
+ */
+export interface Passage {
+  readonly id: string;
+  readonly polygon: readonly LatLng[];
+}
+
 export interface SurfaceZone {
   readonly id: string;
   readonly type: SurfaceType;
@@ -139,6 +148,8 @@ export interface TrackProject {
   readonly tyreWalls: readonly TyreWall[];
   /** Árboles (decoración con colisión en el tronco). */
   readonly trees: readonly Tree[];
+  /** Zonas de paso: quitan las barreras del escenario o circuito de la ubicación. */
+  readonly passages: readonly Passage[];
 }
 
 export const DEFAULT_TRACK_WIDTH = 3;
@@ -162,5 +173,6 @@ export function createEmptyProject(): TrackProject {
     markings: [],
     tyreWalls: [],
     trees: [],
+    passages: [],
   };
 }

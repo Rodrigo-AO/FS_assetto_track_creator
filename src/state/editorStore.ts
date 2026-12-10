@@ -13,7 +13,7 @@ export interface MatTrackImport {
 }
 
 export type Screen = 'menu' | 'editor';
-export type ToolId = 'area' | 'cones' | 'startFinish' | 'sectors' | 'surface' | 'brush' | 'relief' | 'track' | 'trackPresets' | 'tyreWalls' | 'trees';
+export type ToolId = 'area' | 'cones' | 'startFinish' | 'sectors' | 'surface' | 'brush' | 'relief' | 'track' | 'trackPresets' | 'tyreWalls' | 'trees' | 'passages';
 export type MapView = 'satellite' | 'topo';
 export type BrushMode = 'paint' | 'erase';
 export type AreaMode = 'polygon' | 'rectangle';

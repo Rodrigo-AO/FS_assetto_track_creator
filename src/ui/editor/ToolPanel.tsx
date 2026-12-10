@@ -17,6 +17,7 @@ import { Field, NumberInput } from './fields';
 import { useScene } from './sceneContext';
 import { TrackPresetsPanel } from './TrackPresetsPanel';
 import { TreesPanel, TyreWallsPanel } from './SceneryPanels';
+import { PassagesPanel } from './PassagesPanel';
 import { TOOLS } from './Toolbar';
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -442,6 +443,7 @@ export function ToolPanel() {
     relief: <ReliefPanel />,
     tyreWalls: <TyreWallsPanel />,
     trees: <TreesPanel />,
+    passages: <PassagesPanel />,
   }[tool];
   return (
     <aside className={`tool-panel ${collapsed ? 'tool-panel-shifted' : ''}`}>
