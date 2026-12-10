@@ -109,6 +109,11 @@ export interface TrackLayout {
   readonly width?: number;
   /** Distancia del primer coche de la parrilla a la línea de salida (m); si falta, la de la app. */
   readonly startOffset?: number;
+  /**
+   * Conos automáticos quitados a mano, por su posición: al generarlos se descarta el más cercano a
+   * cada una (ver `withoutRemovedCones`). Falta si no se ha quitado ninguno.
+   */
+  readonly removedCones?: readonly LatLng[];
 }
 
 export interface TrackProject {

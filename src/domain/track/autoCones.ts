@@ -43,3 +43,28 @@ export function generateEdgeCones(geometry: TrackGeometry, spacing: number, star
       .map((position) => ({ position, color }));
   return [...edge(geometry.leftEdge, 'blue'), ...edge(geometry.rightEdge, 'yellow'), ...timing];
 }
+
+/** Distancia máxima entre un cono quitado a mano y el automático que anula (m). */
+export const REMOVED_CONE_MATCH_M = 0.5;
+
+/**
+ * Descarta, para cada posición quitada a mano, el cono automático más cercano si está a menos de
+ * `REMOVED_CONE_MATCH_M`. Si el trazado cambia y el cono ya no está ahí, la posición no anula nada.
+ */
+export function withoutRemovedCones(cones: readonly PlacedCone[], removed: readonly Vec2[]): PlacedCone[] {
+  if (!removed.length) return [...cones];
+  const drop = new Set<number>();
+  for (const r of removed) {
+    let best = -1;
+    let bestDistance = REMOVED_CONE_MATCH_M;
+    cones.forEach((c, i) => {
+      const d = distance(c.position, r);
+      if (!drop.has(i) && d <= bestDistance) {
+        best = i;
+        bestDistance = d;
+      }
+    });
+    if (best >= 0) drop.add(best);
+  }
+  return cones.filter((_, i) => !drop.has(i));
+}

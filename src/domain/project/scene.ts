@@ -1,7 +1,7 @@
 import { GeoreferencedProjection, LocalProjection, type Projection } from '../geo/projection';
 import { circuitPresetById } from '../presets/presets';
 import type { Vec2 } from '../geometry/vec2';
-import { generateEdgeCones, type PlacedCone } from '../track/autoCones';
+import { generateEdgeCones, withoutRemovedCones, type PlacedCone } from '../track/autoCones';
 import { buildTrackGeometry, type LocalAnchor, type TrackGeometry } from '../track/centerline';
 import { alignGateToTrack, orderSectors, type LocalGate } from '../track/gates';
 import type { Gate, TrackAnchor, TrackProject, TreeKind, TyreWallStyle } from './types';
@@ -88,7 +88,8 @@ export function buildScene(project: TrackProject): Scene | null {
   const localGate = (g: Gate): LocalGate => alignGateToTrack(track, toLocalGate(projection, g));
   const startFinish = project.startFinish && localGate(project.startFinish);
   const sectors = project.sectors.map((g) => ({ id: g.id, gate: localGate(g) }));
-  const autoCones = track && project.track.autoCones ? generateEdgeCones(track, project.track.coneSpacing, startFinish) : [];
+  const removed = (project.track.removedCones ?? []).map((p) => projection.toLocal(p));
+  const autoCones = track && project.track.autoCones ? withoutRemovedCones(generateEdgeCones(track, project.track.coneSpacing, startFinish), removed) : [];
   return {
     projection,
     area: project.area.map((p) => projection.toLocal(p)),

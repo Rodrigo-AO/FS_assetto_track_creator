@@ -231,8 +231,16 @@ export function setSymmetric(p: TrackProject, symmetric: boolean): TrackProject 
   return withTrack(p, { symmetric, anchors });
 }
 
+/** Cambiar la separación mueve todos los conos: los quitados a mano dejan de valer y vuelven. */
 export const setTrackOptions = (p: TrackProject, options: Partial<Pick<TrackLayout, 'closed' | 'autoCones' | 'coneSpacing'>>): TrackProject =>
-  withTrack(p, options);
+  withTrack(p, options.coneSpacing !== undefined && options.coneSpacing !== p.track.coneSpacing ? { ...options, removedCones: undefined } : options);
+
+/** Quita el cono automático que hay en `position` (se guarda su posición; ver withoutRemovedCones). */
+export const removeAutoCone = (p: TrackProject, position: LatLng): TrackProject =>
+  withTrack(p, { removedCones: [...(p.track.removedCones ?? []), position] });
+
+/** Vuelve a poner todos los conos automáticos quitados a mano. */
+export const restoreAutoCones = (p: TrackProject): TrackProject => withTrack(p, { removedCones: undefined });
 
 const flipGate = (g: Gate): Gate => ({ ...g, left: g.right, right: g.left });
 
@@ -250,7 +258,7 @@ export function reverseTrack(p: TrackProject): TrackProject {
 
 /** Borra el trazado (y sus líneas pintadas); el ancho que tenía queda para el próximo. */
 export const clearTrack = (p: TrackProject): TrackProject => ({
-  ...withTrack(p, { anchors: [], width: trackWidth(p), startOffset: undefined }),
+  ...withTrack(p, { anchors: [], width: trackWidth(p), startOffset: undefined, removedCones: undefined }),
   markings: [],
 });
 

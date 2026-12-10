@@ -28,7 +28,8 @@ export function TyreWallsLayer() {
         const outline = isSelected ? SELECTED : w.style === 'black' ? '#FFFFFF' : '#1C1C1E';
         const handlers = editable ? { click: () => set({ selectedTyreWallId: w.id }) } : undefined;
         return (
-          <Fragment key={w.id}>
+          // `interactive` solo se aplica al crear la capa: se recrea al abrir o cerrar la herramienta.
+          <Fragment key={`${w.id}-${editable}`}>
             <Polyline pane="scenery" positions={line} interactive={false} pathOptions={{ color: outline, weight: weight + (isSelected ? 5 : 2), opacity: 0.9 }} />
             <Polyline
               pane="scenery"

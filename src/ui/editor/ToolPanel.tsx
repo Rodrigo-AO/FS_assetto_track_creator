@@ -200,6 +200,7 @@ function TrackPanel() {
 function ConesPanel() {
   const { coneColor, set } = useEditorStore();
   const cones = useProjectStore((s) => s.project.cones);
+  const removedAuto = useProjectStore((s) => s.project.track.removedCones?.length ?? 0);
   const collidable = useProjectStore((s) => s.project.conesCollidable);
   const commit = useProjectStore((s) => s.commit);
   return (
@@ -221,6 +222,13 @@ function ConesPanel() {
           : `Los conos se atraviesan y cada cono tocado suma ${CONE_PENALTY_S} s a la vuelta (aviso en pantalla; necesita Custom Shaders Patch).`}{' '}
         Afecta a todos los conos, también a los automáticos.
       </p>
+      <p className="muted panel-text">
+        Clic derecho en un cono para quitarlo, también en los automáticos. Los automáticos quitados vuelven si cambias la separación entre conos o
+        el trazado los mueve de sitio.
+      </p>
+      <button className="btn btn-sm" disabled={!removedAuto} onClick={() => commit(actions.restoreAutoCones)}>
+        Restaurar {removedAuto} conos automáticos quitados
+      </button>
       <button className="btn btn-sm btn-danger" disabled={!cones.length} onClick={() => commit(actions.clearCones)}>
         <TrashIcon size={14} /> Quitar {cones.length} conos manuales
       </button>

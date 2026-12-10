@@ -34,7 +34,7 @@ function useHint(): string | null {
         ? 'Mueve el ratón y haz clic para colocar el circuito · gíralo desde el panel'
         : 'Elige un circuito y cárgalo en su ubicación real, o pulsa «Colocar en el mapa»';
     case 'cones':
-      return 'Clic dentro del área para poner un cono · arrástralo para moverlo · clic derecho para quitarlo';
+      return 'Clic dentro del área para poner un cono · arrástralo para moverlo · clic derecho para quitarlo (también los automáticos)';
     case 'startFinish':
     case 'sectors':
       return hasTrack
