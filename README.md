@@ -24,7 +24,9 @@ Abre http://localhost:5173. Para instalar las pistas directamente en el juego, l
 5. **Brush**: arrastra para esparcir **arena** o **grava**, con el tamaño que elijas. Funciona como el pincel de máscaras de Lightroom: lo pintado aparece mientras arrastras y repasar (también sin soltar) ensucia más. El pincel se difumina desde el centro, que deja el 75 % de una pasada completa. En AC reduce el agarre en tres niveles según lo cargada que esté la zona y ensucia los neumáticos. En modo *Borrar* quita las pasadas que toque el pincel.
 6. **Desnivelador** (*Positivo* / *Negativo*): sube o baja el suelo por donde arrastras, igual que el Brush. Una pasada deja ±7,5 cm en el centro y el desnivel queda entre −1 m y 5 m. En el mapa libre y en los escenarios 3D (Isla Mágica, ETSI) se deforma el propio suelo, conservando su textura. Sobre los circuitos de AC solo se puede subir: se añade un parche sobre su suelo, porque sus kn5 no se modifican.
 7. **Vista topográfica** (botón en los ajustes del Desnivelador): cambia el satélite por el desnivel a color, con escala fija: verde el suelo original, azul −1 m y rojo 5 m. Solo se ve con el Desnivelador activo.
-8. **Exportar** → *Instalar en Assetto Corsa* o *Descargar ZIP*. Con trazado, la pista lleva además:
+8. **Muros de neumáticos**: haz clic para trazar un muro de neumáticos apilados (doble clic o Enter para terminar), o pulsa *Rodear la pista con neumáticos* para poner uno a cada lado a la distancia que elijas. Se elige cuántos neumáticos por pila (1–5) y la pintura (negro, rojo y blanco, blanco). Clic en un muro para cambiarlo, moverle los puntos o borrarlo (Supr).
+9. **Árboles**: pincel que planta árboles (frondosos, coníferas o mezcla) a la altura y densidad elegidas, o los tala en modo *Talar*. *Plantar junto al borde del área* llena una franja junto al límite. Nunca se plantan sobre la pista ni a menos de la distancia mínima, ni encima de muros o conos.
+10. **Exportar** → *Instalar en Assetto Corsa* o *Descargar ZIP*. Con trazado, la pista lleva además:
    - **Línea de IA** (`ai/fast_lane.ai`) generada desde el eje: un punto cada 1,5 m, empezando en la salida/meta. Con ella funcionan el delta de AC (la app *Performance Delta* compara cada vuelta con la mejor punto a punto, y así se ve dónde se gana y se pierde tiempo), el orden en carrera y la IA.
    - **Cámaras TV** para la repetición: dos juegos, *TV 1* (a pie de pista) y *TV 2* (elevadas), en el exterior de las curvas. Se activan con F3.
 
@@ -38,6 +40,17 @@ Abre http://localhost:5173. Para instalar las pistas directamente en el juego, l
 - **Conos:** los automáticos de la app (azules a la izquierda, amarillos a la derecha, cada 5 m por defecto) y dos naranjas grandes en cada extremo de las líneas. Sin anchos en el archivo se usa el *Ancho total* del panel (3 m por defecto).
 - **Avisos:** cruces o tramos que se tocan (sus conos se mezclarían; p. ej. `Skidpad.mat`, mejor el Track preset *Skidpad*), rectas añadidas que pasan cerca del trazado, anchos fuera de 0,5–15 m y desviaciones de más del doble de la tolerancia (p. ej. un cierre con salto en los datos).
 - Código: `src/domain/matTrack/` (lector MAT, interpolación, ajuste Bézier y conversión, con tests); los tests usan también `mat-tracks/*.mat` si están.
+
+### Muros de neumáticos y árboles
+
+Decoran la pista para que no parezca plana. Se generan como mallas propias, sin modelos externos, agrupadas por casillas de 50 m (como los conos) y con sombra.
+
+- **Neumáticos:** de turismo (Ø 62 cm, 21 cm de alto), tumbados y apilados, cada pila tocando a la siguiente. En AC son sólidos: un colisionador invisible (`1WALL_SCENERY`, como el muro del perímetro) en la cara del muro, a ±31 cm de su línea.
+- **Rodear la pista:** pone el muro con la cara a la distancia pedida del borde de la pista, a cada lado, y lo quita donde no cabe (interior de horquillas, rectas muy juntas) o sale del área. Volver a generarlo sustituye solo los muros automáticos; los dibujados a mano se conservan. Si se cambia el trazado hay que volver a generarlos.
+- **Árboles:** frondosos (copa de varias manchas) y coníferas (cuatro pisos), con altura ±25 % de la elegida. La forma de cada uno sale de su id, así que es la misma en cada exportación. El tronco tiene colisión hasta 3 m.
+- **Peso:** unos 130 vértices por pila de tres neumáticos y 100–200 por árbol. Rodear el AutoX FSMost (1,7 km de muro, 2 900 pilas) deja un kn5 de unos 27 MB. Más de 2 500 árboles avisa al exportar.
+- **Avisos al exportar:** muros que pisan la pista y árboles que han quedado sobre ella tras mover el trazado.
+- Código: `src/domain/scenery/` (colocación, con tests) y `src/export/ac/sceneryMeshes.ts` (mallas).
 
 **Editar circuito** (menú principal): elige el .zip de un circuito exportado (el de *Descargar ZIP*, o la carpeta de la pista comprimida) y se abre de nuevo en el editor. La exportación guarda el proyecto en `atc/project.json`, con la firma de la app y la versión del formato. Un .zip que no sea un circuito de Assetto Track Creator da un error.
 

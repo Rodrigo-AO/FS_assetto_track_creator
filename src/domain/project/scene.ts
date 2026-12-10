@@ -4,9 +4,26 @@ import type { Vec2 } from '../geometry/vec2';
 import { generateEdgeCones, type PlacedCone } from '../track/autoCones';
 import { buildTrackGeometry, type LocalAnchor, type TrackGeometry } from '../track/centerline';
 import { alignGateToTrack, orderSectors, type LocalGate } from '../track/gates';
-import type { Gate, TrackAnchor, TrackProject } from './types';
+import type { Gate, TrackAnchor, TrackProject, TreeKind, TyreWallStyle } from './types';
 import type { LocalDirtStroke } from '../dirt/dirt';
 import type { LocalReliefStroke } from '../relief/relief';
+
+/** Muro de neumáticos en el plano local. */
+export interface LocalTyreWall {
+  readonly id: string;
+  readonly points: readonly Vec2[];
+  readonly closed: boolean;
+  readonly layers: number;
+  readonly style: TyreWallStyle;
+}
+
+/** Árbol en el plano local. */
+export interface LocalTree {
+  readonly id: string;
+  readonly position: Vec2;
+  readonly kind: TreeKind;
+  readonly height: number;
+}
 
 export interface SceneSector {
   readonly id: string;
@@ -33,6 +50,8 @@ export interface Scene {
   readonly markings: ReadonlyArray<{ readonly points: readonly Vec2[]; readonly width: number }>;
   /** Sectores ordenados por su posición en pista desde la salida/meta. */
   readonly sectors: readonly SceneSector[];
+  readonly tyreWalls: readonly LocalTyreWall[];
+  readonly trees: readonly LocalTree[];
 }
 
 export function toLocalGate(projection: Projection, g: Gate): LocalGate {
@@ -81,5 +100,7 @@ export function buildScene(project: TrackProject): Scene | null {
     autoCones,
     startFinish,
     sectors: orderSectors(track, startFinish, sectors, (s) => s.gate),
+    tyreWalls: (project.tyreWalls ?? []).map((w) => ({ ...w, points: w.points.map((p) => projection.toLocal(p)) })),
+    trees: (project.trees ?? []).map((t) => ({ ...t, position: projection.toLocal(t.position) })),
   };
 }

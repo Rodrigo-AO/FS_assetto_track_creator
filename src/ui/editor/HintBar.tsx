@@ -6,7 +6,7 @@ import { useScene } from './sceneContext';
 
 function useHint(): string | null {
   const scene = useScene();
-  const { tool, areaMode, trackMode, brushMode, trackPresetPlacing, trackPresetId } = useEditorStore();
+  const { tool, areaMode, trackMode, brushMode, trackPresetPlacing, trackPresetId, treeMode, selectedTyreWallId } = useEditorStore();
   const hasTrack = useProjectStore((s) => s.project.track.anchors.length >= 2);
   const preset = presetById(useProjectStore((s) => s.project.preset));
   switch (tool) {
@@ -46,6 +46,14 @@ function useHint(): string | null {
         : 'Arrastra para esparcir arena o grava: se va sumando mientras pasas, también al repasar sin soltar · mantén Espacio para mover el mapa';
     case 'relief':
       return 'Arrastra para subir o bajar el suelo: se va sumando mientras pasas, entre −1 m y 5 m · mantén Espacio para mover el mapa';
+    case 'tyreWalls':
+      return selectedTyreWallId
+        ? 'Arrastra los puntos del muro para moverlo · clic derecho en un punto para quitarlo · Supr borra el muro · Esc lo suelta'
+        : 'Clic para trazar un muro de neumáticos · doble clic o Enter para terminar · clic en un muro para editarlo · o «Rodear la pista» en el panel';
+    case 'trees':
+      return treeMode === 'erase'
+        ? 'Arrastra sobre los árboles para talarlos · mantén Espacio para mover el mapa'
+        : 'Arrastra para plantar árboles a la densidad elegida (nunca sobre la pista) · mantén Espacio para mover el mapa';
     case 'surface':
       return 'Dibuja un polígono con el suelo elegido · doble clic o Enter para cerrar · clic en una zona para editarla';
     default:

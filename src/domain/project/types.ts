@@ -41,6 +41,33 @@ export interface ReliefStroke {
   readonly points: readonly LatLng[];
 }
 
+/** Pintura de un muro de neumáticos: todo negro, pilas rojas y blancas alternas o todo blanco. */
+export type TyreWallStyle = 'black' | 'redWhite' | 'white';
+
+/** Muro de neumáticos apilados a lo largo de una línea (ver domain/scenery/tyreWalls). */
+export interface TyreWall {
+  readonly id: string;
+  readonly points: readonly LatLng[];
+  /** La línea vuelve al primer punto (muro que rodea toda la pista). */
+  readonly closed: boolean;
+  /** Neumáticos por pila (altura del muro). */
+  readonly layers: number;
+  readonly style: TyreWallStyle;
+  /** Generado con «Rodear la pista»: se sustituye al volver a generarlo. */
+  readonly auto?: boolean;
+}
+
+export type TreeKind = 'broadleaf' | 'conifer';
+
+/** Árbol decorativo; su forma exacta sale de su id (ver domain/scenery/trees). */
+export interface Tree {
+  readonly id: string;
+  readonly position: LatLng;
+  readonly kind: TreeKind;
+  /** Altura total (m). */
+  readonly height: number;
+}
+
 export interface SurfaceZone {
   readonly id: string;
   readonly type: SurfaceType;
@@ -103,6 +130,10 @@ export interface TrackProject {
   readonly sectors: readonly Gate[];
   /** Líneas pintadas (las ponen los Track presets). */
   readonly markings: readonly Marking[];
+  /** Muros de neumáticos (decoración con colisión). */
+  readonly tyreWalls: readonly TyreWall[];
+  /** Árboles (decoración con colisión en el tronco). */
+  readonly trees: readonly Tree[];
 }
 
 export const DEFAULT_TRACK_WIDTH = 3;
@@ -124,5 +155,7 @@ export function createEmptyProject(): TrackProject {
     startFinish: null,
     sectors: [],
     markings: [],
+    tyreWalls: [],
+    trees: [],
   };
 }

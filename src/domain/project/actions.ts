@@ -5,6 +5,7 @@
 import type { LatLng, Projection } from '../geo/projection';
 import { add, scale, sub, type Vec2 } from '../geometry/vec2';
 import type { PresetSite } from '../presets/presets';
+import type { NewTree } from '../scenery/trees';
 import { projectionFor } from './scene';
 import {
   createEmptyProject,
@@ -17,6 +18,7 @@ import {
   type TrackAnchor,
   type TrackLayout,
   type TrackProject,
+  type TyreWall,
 } from './types';
 
 export const newId = (): string => crypto.randomUUID();
@@ -267,3 +269,57 @@ export const addSector = (p: TrackProject, left: LatLng, right: LatLng): TrackPr
 });
 
 export const removeSector = (p: TrackProject, id: string): TrackProject => ({ ...p, sectors: p.sectors.filter((s) => s.id !== id) });
+
+// --------------------------------------------------------------------------- muros de neumáticos
+
+type TyreWallLook = Pick<TyreWall, 'layers' | 'style'>;
+
+/** Añade un muro a lo largo de una línea (al menos dos puntos). */
+export const addTyreWall = (p: TrackProject, points: readonly LatLng[], look: TyreWallLook, id = newId()): TrackProject =>
+  points.length >= 2 ? { ...p, tyreWalls: [...p.tyreWalls, { id, points, closed: false, ...look }] } : p;
+
+const mapTyreWall = (p: TrackProject, id: string, f: (w: TyreWall) => TyreWall): TrackProject => ({
+  ...p,
+  tyreWalls: p.tyreWalls.map((w) => (w.id === id ? f(w) : w)),
+});
+
+/** Cambia el alto o la pintura de un muro. */
+export const updateTyreWall = (p: TrackProject, id: string, look: Partial<TyreWallLook>): TrackProject => mapTyreWall(p, id, (w) => ({ ...w, ...look }));
+
+export const moveTyreWallVertex = (p: TrackProject, id: string, index: number, position: LatLng): TrackProject =>
+  mapTyreWall(p, id, (w) => ({ ...w, points: w.points.map((v, i) => (i === index ? position : v)) }));
+
+/** Quita un punto del muro; si le quedaría menos de dos, quita el muro. */
+export function removeTyreWallVertex(p: TrackProject, id: string, index: number): TrackProject {
+  const wall = p.tyreWalls.find((w) => w.id === id);
+  if (!wall) return p;
+  if (wall.points.length <= 2) return removeTyreWall(p, id);
+  return mapTyreWall(p, id, (w) => ({ ...w, points: w.points.filter((_, i) => i !== index) }));
+}
+
+export const removeTyreWall = (p: TrackProject, id: string): TrackProject => ({ ...p, tyreWalls: p.tyreWalls.filter((w) => w.id !== id) });
+
+/** Sustituye los muros generados antes con «Rodear la pista» por estos (en metros locales). */
+export function replaceAutoTyreWalls(p: TrackProject, walls: ReadonlyArray<{ points: readonly Vec2[]; closed: boolean }>, look: TyreWallLook): TrackProject {
+  const proj = projectionOf(p);
+  const fresh: TyreWall[] = walls.map((w) => ({ id: newId(), points: w.points.map((v) => proj.toLatLng(v)), closed: w.closed, ...look, auto: true }));
+  return { ...p, tyreWalls: [...p.tyreWalls.filter((w) => !w.auto), ...fresh] };
+}
+
+export const clearTyreWalls = (p: TrackProject): TrackProject => ({ ...p, tyreWalls: [] });
+
+// --------------------------------------------------------------------------- árboles
+
+/** Planta árboles dados en metros locales (los reparte domain/scenery/trees). */
+export function addTrees(p: TrackProject, trees: readonly NewTree[]): TrackProject {
+  if (!trees.length) return p;
+  const proj = projectionOf(p);
+  return { ...p, trees: [...p.trees, ...trees.map((t) => ({ id: newId(), position: proj.toLatLng(t.position), kind: t.kind, height: t.height }))] };
+}
+
+export const removeTrees = (p: TrackProject, ids: ReadonlySet<string> | readonly string[]): TrackProject => {
+  const set = ids instanceof Set ? ids : new Set(ids as readonly string[]);
+  return set.size ? { ...p, trees: p.trees.filter((t) => !set.has(t.id)) } : p;
+};
+
+export const clearTrees = (p: TrackProject): TrackProject => ({ ...p, trees: [] });

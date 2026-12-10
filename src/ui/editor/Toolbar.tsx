@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import { useEditorStore, type ToolId } from '../../state/editorStore';
-import { AreaIcon, ChevronLeftIcon, ChevronRightIcon, ConeIcon, FlagIcon, SectorIcon, SurfaceIcon, BrushIcon, ReliefIcon, TrackIcon, TrackPresetsIcon } from '../icons';
+import { AreaIcon, ChevronLeftIcon, ChevronRightIcon, ConeIcon, FlagIcon, SectorIcon, SurfaceIcon, BrushIcon, ReliefIcon, TrackIcon, TrackPresetsIcon, TreeIcon, TyreWallIcon } from '../icons';
 import { circuitPresetById } from '../../domain/presets/presets';
 import { useProjectStore } from '../../state/projectStore';
 import { useScene } from './sceneContext';
@@ -21,6 +21,8 @@ export const TOOLS: readonly ToolEntry[] = [
   { id: 'surface', label: 'Tipo de suelo', Icon: SurfaceIcon },
   { id: 'brush', label: 'Brush', Icon: BrushIcon },
   { id: 'relief', label: 'Desnivelador', Icon: ReliefIcon },
+  { id: 'tyreWalls', label: 'Muros de neumáticos', Icon: TyreWallIcon },
+  { id: 'trees', label: 'Árboles', Icon: TreeIcon },
 ];
 
 export function Toolbar() {

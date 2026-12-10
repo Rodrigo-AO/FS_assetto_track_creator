@@ -16,6 +16,7 @@ import { CloseIcon, TrashIcon } from '../icons';
 import { Field, NumberInput } from './fields';
 import { useScene } from './sceneContext';
 import { TrackPresetsPanel } from './TrackPresetsPanel';
+import { TreesPanel, TyreWallsPanel } from './SceneryPanels';
 import { TOOLS } from './Toolbar';
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -431,6 +432,8 @@ export function ToolPanel() {
     surface: <SurfacePanel />,
     brush: <BrushPanel />,
     relief: <ReliefPanel />,
+    tyreWalls: <TyreWallsPanel />,
+    trees: <TreesPanel />,
   }[tool];
   return (
     <aside className={`tool-panel ${collapsed ? 'tool-panel-shifted' : ''}`}>

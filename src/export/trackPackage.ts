@@ -5,6 +5,7 @@ import { buildScene, type Scene } from '../domain/project/scene';
 import { mergeSurfacesIni, type CircuitEnvironment } from '../domain/presets/circuit';
 import { circuitPresetById } from '../domain/presets/presets';
 import { rasterizeRelief } from '../domain/relief/relief';
+import { sceneryOnTrack, TREE_WARNING_COUNT } from '../domain/scenery/trees';
 import { groundFromTerrain, type TerrainGrid } from '../domain/presets/terrain';
 import { gateTrackPosition, type LocalGate } from '../domain/track/gates';
 import type { TrackProject } from '../domain/project/types';
@@ -104,6 +105,12 @@ export function exportWarnings(project: TrackProject, scene: Scene): string[] {
   if (scene.startFinish && offTrack(scene.startFinish)) warnings.push('La salida/meta no está sobre el trazado actual: vuelve a colocarla.');
   if (scene.sectors.some((s) => offTrack(s.gate))) warnings.push('Algún sector no está sobre el trazado actual.');
   if (project.sectors.length === 0) warnings.push('Sin sectores: AC mostrará solo el tiempo por vuelta.');
+  const onTrack = sceneryOnTrack(scene);
+  if (onTrack.walls) warnings.push(`${onTrack.walls === 1 ? 'Un muro de neumáticos pisa' : `${onTrack.walls} muros de neumáticos pisan`} la pista: el coche chocará con ellos.`);
+  if (onTrack.trees) warnings.push(`${onTrack.trees === 1 ? 'Un árbol ha quedado' : `${onTrack.trees} árboles han quedado`} sobre la pista (¿has movido el trazado?): tálalos con la herramienta Árboles.`);
+  if (project.trees.length > TREE_WARNING_COUNT) {
+    warnings.push(`Hay ${project.trees.length} árboles: con tantos, AC puede ir lento en equipos modestos.`);
+  }
   if (circuitPresetById(project.preset) && project.relief.some((r) => r.direction === 'lower')) {
     warnings.push('Sobre un circuito de AC el Desnivelador solo puede subir el suelo: lo que baje del suelo original se ignora.');
   }
