@@ -5,6 +5,7 @@
 import type { LatLng, Projection } from '../geo/projection';
 import { add, scale, sub, type Vec2 } from '../geometry/vec2';
 import type { PresetSite } from '../presets/presets';
+import type { NewTree } from '../scenery/trees';
 import { projectionFor } from './scene';
 import {
   createEmptyProject,
@@ -17,6 +18,7 @@ import {
   type TrackAnchor,
   type TrackLayout,
   type TrackProject,
+  type TyreWall,
 } from './types';
 
 export const newId = (): string => crypto.randomUUID();
@@ -46,7 +48,9 @@ export const setArea = (p: TrackProject, area: readonly LatLng[]): TrackProject 
  */
 export function applyPreset(p: TrackProject, preset: PresetSite): TrackProject {
   const name = p.name === createEmptyProject().name ? preset.name : p.name;
-  return { ...p, name, preset: preset.id, area: preset.kind === 'scene' ? preset.polygon : null };
+  // Las zonas de paso son de las barreras de una ubicación concreta: al cambiar de ubicación se van.
+  const passages = preset.id === p.preset ? p.passages : [];
+  return { ...p, name, preset: preset.id, area: preset.kind === 'scene' ? preset.polygon : null, passages };
 }
 
 /** Vuelve al mapa libre conservando el área como editable. */
@@ -229,8 +233,16 @@ export function setSymmetric(p: TrackProject, symmetric: boolean): TrackProject 
   return withTrack(p, { symmetric, anchors });
 }
 
+/** Cambiar la separación mueve todos los conos: los quitados a mano dejan de valer y vuelven. */
 export const setTrackOptions = (p: TrackProject, options: Partial<Pick<TrackLayout, 'closed' | 'autoCones' | 'coneSpacing'>>): TrackProject =>
-  withTrack(p, options);
+  withTrack(p, options.coneSpacing !== undefined && options.coneSpacing !== p.track.coneSpacing ? { ...options, removedCones: undefined } : options);
+
+/** Quita el cono automático que hay en `position` (se guarda su posición; ver withoutRemovedCones). */
+export const removeAutoCone = (p: TrackProject, position: LatLng): TrackProject =>
+  withTrack(p, { removedCones: [...(p.track.removedCones ?? []), position] });
+
+/** Vuelve a poner todos los conos automáticos quitados a mano. */
+export const restoreAutoCones = (p: TrackProject): TrackProject => withTrack(p, { removedCones: undefined });
 
 const flipGate = (g: Gate): Gate => ({ ...g, left: g.right, right: g.left });
 
@@ -248,7 +260,7 @@ export function reverseTrack(p: TrackProject): TrackProject {
 
 /** Borra el trazado (y sus líneas pintadas); el ancho que tenía queda para el próximo. */
 export const clearTrack = (p: TrackProject): TrackProject => ({
-  ...withTrack(p, { anchors: [], width: trackWidth(p), startOffset: undefined }),
+  ...withTrack(p, { anchors: [], width: trackWidth(p), startOffset: undefined, removedCones: undefined }),
   markings: [],
 });
 
@@ -267,3 +279,66 @@ export const addSector = (p: TrackProject, left: LatLng, right: LatLng): TrackPr
 });
 
 export const removeSector = (p: TrackProject, id: string): TrackProject => ({ ...p, sectors: p.sectors.filter((s) => s.id !== id) });
+
+// --------------------------------------------------------------------------- muros de neumáticos
+
+type TyreWallLook = Pick<TyreWall, 'layers' | 'style'>;
+
+/** Añade un muro a lo largo de una línea (al menos dos puntos). */
+export const addTyreWall = (p: TrackProject, points: readonly LatLng[], look: TyreWallLook, id = newId()): TrackProject =>
+  points.length >= 2 ? { ...p, tyreWalls: [...p.tyreWalls, { id, points, closed: false, ...look }] } : p;
+
+const mapTyreWall = (p: TrackProject, id: string, f: (w: TyreWall) => TyreWall): TrackProject => ({
+  ...p,
+  tyreWalls: p.tyreWalls.map((w) => (w.id === id ? f(w) : w)),
+});
+
+/** Cambia el alto o la pintura de un muro. */
+export const updateTyreWall = (p: TrackProject, id: string, look: Partial<TyreWallLook>): TrackProject => mapTyreWall(p, id, (w) => ({ ...w, ...look }));
+
+export const moveTyreWallVertex = (p: TrackProject, id: string, index: number, position: LatLng): TrackProject =>
+  mapTyreWall(p, id, (w) => ({ ...w, points: w.points.map((v, i) => (i === index ? position : v)) }));
+
+/** Quita un punto del muro; si le quedaría menos de dos, quita el muro. */
+export function removeTyreWallVertex(p: TrackProject, id: string, index: number): TrackProject {
+  const wall = p.tyreWalls.find((w) => w.id === id);
+  if (!wall) return p;
+  if (wall.points.length <= 2) return removeTyreWall(p, id);
+  return mapTyreWall(p, id, (w) => ({ ...w, points: w.points.filter((_, i) => i !== index) }));
+}
+
+export const removeTyreWall = (p: TrackProject, id: string): TrackProject => ({ ...p, tyreWalls: p.tyreWalls.filter((w) => w.id !== id) });
+
+/** Sustituye los muros generados antes con «Rodear la pista» por estos (en metros locales). */
+export function replaceAutoTyreWalls(p: TrackProject, walls: ReadonlyArray<{ points: readonly Vec2[]; closed: boolean }>, look: TyreWallLook): TrackProject {
+  const proj = projectionOf(p);
+  const fresh: TyreWall[] = walls.map((w) => ({ id: newId(), points: w.points.map((v) => proj.toLatLng(v)), closed: w.closed, ...look, auto: true }));
+  return { ...p, tyreWalls: [...p.tyreWalls.filter((w) => !w.auto), ...fresh] };
+}
+
+export const clearTyreWalls = (p: TrackProject): TrackProject => ({ ...p, tyreWalls: [] });
+
+// --------------------------------------------------------------------------- árboles
+
+/** Planta árboles dados en metros locales (los reparte domain/scenery/trees). */
+export function addTrees(p: TrackProject, trees: readonly NewTree[]): TrackProject {
+  if (!trees.length) return p;
+  const proj = projectionOf(p);
+  return { ...p, trees: [...p.trees, ...trees.map((t) => ({ id: newId(), position: proj.toLatLng(t.position), kind: t.kind, height: t.height }))] };
+}
+
+export const removeTrees = (p: TrackProject, ids: ReadonlySet<string> | readonly string[]): TrackProject => {
+  const set = ids instanceof Set ? ids : new Set(ids as readonly string[]);
+  return set.size ? { ...p, trees: p.trees.filter((t) => !set.has(t.id)) } : p;
+};
+
+export const clearTrees = (p: TrackProject): TrackProject => ({ ...p, trees: [] });
+
+// --------------------------------------------------------------------------- zonas de paso
+
+export const addPassage = (p: TrackProject, polygon: readonly LatLng[], id = newId()): TrackProject =>
+  polygon.length >= 3 ? { ...p, passages: [...p.passages, { id, polygon }] } : p;
+
+export const removePassage = (p: TrackProject, id: string): TrackProject => ({ ...p, passages: p.passages.filter((z) => z.id !== id) });
+
+export const clearPassages = (p: TrackProject): TrackProject => ({ ...p, passages: [] });

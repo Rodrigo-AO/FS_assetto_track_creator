@@ -720,3 +720,17 @@ p.notice {
   border-radius: 4px;
   background: #4b4f55;
 }
+
+/* Datos del circuito importado de un .mat. */
+.mat-track-info {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--atc-muted);
+}
+
+/* Muestra de los muros de neumáticos rojos y blancos */
+.swatch.swatch-red-white {
+  background: repeating-linear-gradient(90deg, #d0302f 0 3px, #f2f2ec 3px 6px) !important;
+}

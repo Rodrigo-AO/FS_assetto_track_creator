@@ -409,6 +409,39 @@ describe('exportación a Assetto Corsa', () => {
     expect(names).toContain('AC_START_0');
   });
 
+  it('zonas de paso sobre un escenario 3D: quitan su muro y dejan el suelo', () => {
+    const scenery = fakeSceneKn5();
+    // El muro del escenario va de x = 50 a 60 en Z = 50 (y = −50 en el plano).
+    const passages = [{ id: 'z', polygon: [ll(48, -53), ll(62, -53), ll(62, -47), ll(48, -47)] }];
+    const project = { ...ovalProject(), preset: 'etsi', passages };
+    const files = buildTrackFiles(project, {
+      trackId: 'atc_test', perimeterWalls: false, satellite: null,
+      preset: { id: 'etsi', kn5: scenery, terrain: parseTerrain(rampTerrain()), attribution: [] },
+    });
+    const nodes = flattenNodes(readKn5(files[presetKn5Name('etsi')]).root);
+    expect(nodes.find((n) => n.name === '1WALL_BASE_0')!.mesh!.indices).toHaveLength(0);
+    const original = flattenNodes(readKn5(scenery).root).find((n) => n.name === '1ROAD_PARKING_0')!.mesh;
+    expect(nodes.find((n) => n.name === '1ROAD_PARKING_0')!.mesh).toEqual(original);
+    // Sin zonas, el escenario va tal cual.
+    const plain = buildTrackFiles({ ...project, passages: [] }, { trackId: 'atc_test', perimeterWalls: false, satellite: null, preset: { id: 'etsi', kn5: scenery, terrain: parseTerrain(rampTerrain()), attribution: [] } });
+    expect(plain[presetKn5Name('etsi')]).toBe(scenery);
+  });
+
+  it('zonas de paso sobre un circuito: carga las copias recortadas de la carpeta de la pista', () => {
+    const files = buildTrackFiles(ovalProject(), {
+      trackId: 'atc_test', perimeterWalls: false, satellite: null,
+      circuit: {
+        acTrack: 'ks_barcelona',
+        models: [{ file: '1.kn5', position: '0,0,0', rotation: '0,0,0' }, { file: 'safety.kn5', position: '1,2,3', rotation: '0,0,0' }],
+        surfacesIni: '', terrain: parseTerrain(rampTerrain()), requirement: '',
+        passageCuts: [{ file: 'safety.kn5', replacement: 'atc_cut_safety.kn5', triangles: 10, bytes: 100 }],
+      },
+    });
+    const models = new TextDecoder().decode(files['models.ini']);
+    expect([...models.matchAll(/FILE=(.+)/g)].map((m) => m[1].trim())).toEqual(['atc_test.kn5', '../ks_barcelona/1.kn5', 'atc_cut_safety.kn5']);
+    expect(models).toContain('POSITION=1,2,3');
+  });
+
   it('con preset: incluye el escenario, models.ini y apoya los elementos en el relieve', () => {
     const terrain = parseTerrain(rampTerrain());
     const presetKn5 = new Uint8Array([1, 2, 3]);

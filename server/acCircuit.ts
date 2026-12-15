@@ -193,6 +193,8 @@ interface LoadedCircuit extends CircuitInfo {
   readonly triangleClass: (triangle: number) => SurfaceClass;
   /** Triángulos horizontales solo visuales (mismo plano), para el suelo donde no hay física. */
   readonly visual: Float32Array;
+  /** Claves de superficie del circuito y de sistema (las mallas físicas empiezan por número + clave). */
+  readonly keys: readonly string[];
 }
 
 const NAME = /^[A-Za-z0-9_.-]+$/;
@@ -277,6 +279,7 @@ export function loadCircuit(tracksDir: string, track: string, layout: string): L
     stamp, models: kept, skipped, surfacesIni,
     ground: concat(ground), groundKeys: allKeys, triangleClass: (t) => keyClasses[allKeys[t]],
     visual: concat(visual),
+    keys,
   };
   cache.set(key, loaded);
   return loaded;

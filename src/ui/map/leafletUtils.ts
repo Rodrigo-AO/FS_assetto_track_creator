@@ -15,6 +15,7 @@ export const PANES = {
   mask: 410,
   zones: 420,
   track: 430,
+  scenery: 435,
   gates: 440,
   cones: 450,
   drafts: 460,

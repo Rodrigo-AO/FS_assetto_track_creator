@@ -33,35 +33,38 @@ interface StrokeToolProps {
    * todo su recorrido en lat/lng: el efecto se ve mientras se pinta.
    */
   readonly onPaint: (points: LatLng[], first: boolean) => void;
-  /** Si se da, el arrastre borra en vez de pintar (se llama en cada posición del pincel). */
-  readonly onEraseAt?: (p: LatLng) => void;
+  /**
+   * Si se da, el arrastre no traza: se llama en cada posición del pincel (goma del Brush, plantar o
+   * talar árboles).
+   */
+  readonly onDab?: (p: LatLng) => void;
 }
 
 /**
  * Pincel genérico, como el de máscaras de Lightroom: lo pintado aparece a medida que se arrastra
- * y repasar sin soltar vuelve a sumar. Una pasada es un paso de deshacer. Con `onEraseAt`, borra
- * por donde pasa. El círculo bajo el cursor es el tamaño real del pincel.
+ * y repasar sin soltar vuelve a sumar. Una pasada es un paso de deshacer. Con `onDab`, actúa en cada
+ * posición por donde pasa. El círculo bajo el cursor es el tamaño real del pincel.
  */
-function StrokeTool({ radius, color, onPaint, onEraseAt }: StrokeToolProps) {
+export function StrokeTool({ radius, color, onPaint, onDab }: StrokeToolProps) {
   const scene = useScene()!;
   const spacePan = useEditorStore((s) => s.spacePan);
   const checkpoint = useProjectStore((s) => s.checkpoint);
   const [cursor, setCursor] = useState<LatLng | null>(null);
   const stroke = useRef<Stroke | null>(null);
-  const erasing = useRef(false);
+  const dabbing = useRef(false);
   const paint = useRef(onPaint);
   paint.current = onPaint;
 
   // Fin de la pasada: estable entre renders para poder quitar los escuchadores de window.
   const end = useRef((): void => {
     const s = stroke.current;
-    if (!s && !erasing.current) return;
+    if (!s && !dabbing.current) return;
     if (s) {
       cancelAnimationFrame(s.frame);
       push(s);
     }
     stroke.current = null;
-    erasing.current = false;
+    dabbing.current = false;
     L.DomUtil.enableTextSelection();
     window.removeEventListener('mouseup', end.current);
     window.removeEventListener('blur', end.current);
@@ -88,9 +91,9 @@ function StrokeTool({ radius, color, onPaint, onEraseAt }: StrokeToolProps) {
       window.addEventListener('mouseup', end.current);
       window.addEventListener('blur', end.current);
       checkpoint();
-      if (onEraseAt) {
-        erasing.current = true;
-        onEraseAt(p);
+      if (onDab) {
+        dabbing.current = true;
+        onDab(p);
         return;
       }
       stroke.current = { local: [scene.projection.toLocal(p)], points: [p], frame: 0, dirty: false };
@@ -99,7 +102,7 @@ function StrokeTool({ radius, color, onPaint, onEraseAt }: StrokeToolProps) {
     mousemove: (e) => {
       const p = fromL(e.latlng);
       setCursor(p);
-      if (erasing.current) return onEraseAt?.(p);
+      if (dabbing.current) return onDab?.(p);
       const s = stroke.current;
       if (!s || !isInsideArea(scene, p)) return;
       const local = scene.projection.toLocal(p);
@@ -123,7 +126,7 @@ function StrokeTool({ radius, color, onPaint, onEraseAt }: StrokeToolProps) {
       center={toL(cursor)}
       radius={radius}
       interactive={false}
-      pathOptions={{ color, weight: 2, fillColor: color, fillOpacity: onEraseAt ? 0.1 : 0.15 }}
+      pathOptions={{ color, weight: 2, fillColor: color, fillOpacity: onDab ? 0.1 : 0.15 }}
     />
   ) : null;
 }
@@ -151,7 +154,7 @@ export function BrushTool() {
       radius={radius}
       color={brushMode === 'erase' ? '#FF3B30' : DIRT_SPECS[brushMaterial].mapColor}
       onPaint={paint}
-      onEraseAt={brushMode === 'erase' ? eraseAt : undefined}
+      onDab={brushMode === 'erase' ? eraseAt : undefined}
     />
   );
 }

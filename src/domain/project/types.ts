@@ -41,6 +41,42 @@ export interface ReliefStroke {
   readonly points: readonly LatLng[];
 }
 
+/** Pintura de un muro de neumáticos: todo negro, pilas rojas y blancas alternas o todo blanco. */
+export type TyreWallStyle = 'black' | 'redWhite' | 'white';
+
+/** Muro de neumáticos apilados a lo largo de una línea (ver domain/scenery/tyreWalls). */
+export interface TyreWall {
+  readonly id: string;
+  readonly points: readonly LatLng[];
+  /** La línea vuelve al primer punto (muro que rodea toda la pista). */
+  readonly closed: boolean;
+  /** Neumáticos por pila (altura del muro). */
+  readonly layers: number;
+  readonly style: TyreWallStyle;
+  /** Generado con «Rodear la pista»: se sustituye al volver a generarlo. */
+  readonly auto?: boolean;
+}
+
+export type TreeKind = 'broadleaf' | 'conifer';
+
+/** Árbol decorativo; su forma exacta sale de su id (ver domain/scenery/trees). */
+export interface Tree {
+  readonly id: string;
+  readonly position: LatLng;
+  readonly kind: TreeKind;
+  /** Altura total (m). */
+  readonly height: number;
+}
+
+/**
+ * Zona de paso: dentro del polígono se quitan las barreras del escenario 3D o del circuito de AC
+ * en el que se construye la pista (muros, vallas, neumáticos), para poder pasar por ahí.
+ */
+export interface Passage {
+  readonly id: string;
+  readonly polygon: readonly LatLng[];
+}
+
 export interface SurfaceZone {
   readonly id: string;
   readonly type: SurfaceType;
@@ -82,6 +118,11 @@ export interface TrackLayout {
   readonly width?: number;
   /** Distancia del primer coche de la parrilla a la línea de salida (m); si falta, la de la app. */
   readonly startOffset?: number;
+  /**
+   * Conos automáticos quitados a mano, por su posición: al generarlos se descarta el más cercano a
+   * cada una (ver `withoutRemovedCones`). Falta si no se ha quitado ninguno.
+   */
+  readonly removedCones?: readonly LatLng[];
 }
 
 export interface TrackProject {
@@ -103,6 +144,12 @@ export interface TrackProject {
   readonly sectors: readonly Gate[];
   /** Líneas pintadas (las ponen los Track presets). */
   readonly markings: readonly Marking[];
+  /** Muros de neumáticos (decoración con colisión). */
+  readonly tyreWalls: readonly TyreWall[];
+  /** Árboles (decoración con colisión en el tronco). */
+  readonly trees: readonly Tree[];
+  /** Zonas de paso: quitan las barreras del escenario o circuito de la ubicación. */
+  readonly passages: readonly Passage[];
 }
 
 export const DEFAULT_TRACK_WIDTH = 3;
@@ -124,5 +171,8 @@ export function createEmptyProject(): TrackProject {
     startFinish: null,
     sectors: [],
     markings: [],
+    tyreWalls: [],
+    trees: [],
+    passages: [],
   };
 }

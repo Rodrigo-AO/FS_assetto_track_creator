@@ -22,7 +22,24 @@ export interface CircuitEnvironment {
   readonly terrain: TerrainGrid;
   /** Texto de la dependencia para ui_track.json. */
   readonly requirement: string;
+  /** Zonas de paso: kn5 del circuito sustituidos por copias recortadas en la carpeta de la pista. */
+  readonly passageCuts?: readonly PassageCut[];
 }
+
+/** kn5 del circuito recortado por las zonas de paso (la copia va en la carpeta de la pista). */
+export interface PassageCut {
+  /** Archivo original del models.ini del circuito. */
+  readonly file: string;
+  /** Nombre de la copia recortada. */
+  readonly replacement: string;
+  /** Triángulos de barrera quitados o recortados. */
+  readonly triangles: number;
+  /** Tamaño de la copia (bytes). */
+  readonly bytes: number;
+}
+
+/** Nombre de la copia recortada de un kn5 del circuito. */
+export const passageFileName = (file: string): string => `atc_cut_${file.replace(/[\\/]/g, '_')}`;
 
 const KEY = /^\s*KEY\s*=\s*(\S+)/m;
 

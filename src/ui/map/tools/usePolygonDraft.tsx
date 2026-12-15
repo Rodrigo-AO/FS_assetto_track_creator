@@ -11,11 +11,19 @@ interface PolygonDraft {
   readonly preview: JSX.Element | null;
 }
 
+interface DraftOptions {
+  /** Línea abierta (dos puntos bastan, sin relleno ni cierre en el primero). */
+  readonly open?: boolean;
+  /** Si devuelve false, el clic no añade vértice (p. ej. fuera del área). */
+  readonly accept?: (p: LatLng) => boolean;
+}
+
 /**
  * Dibujo de un polígono por clics: clic añade vértice; clic en el primero, doble clic o Enter
- * lo cierran; Retroceso quita el último; Esc cancela.
+ * lo cierran; Retroceso quita el último; Esc cancela. Con `open`, una línea abierta.
  */
-export function usePolygonDraft(onFinish: (points: LatLng[]) => void, color = '#4BB8E8'): PolygonDraft {
+export function usePolygonDraft(onFinish: (points: LatLng[]) => void, color = '#4BB8E8', options: DraftOptions = {}): PolygonDraft {
+  const { open = false, accept } = options;
   const map = useMap();
   const [points, setPoints] = useState<LatLng[]>([]);
   const [cursor, setCursor] = useState<LatLng | null>(null);
@@ -24,9 +32,9 @@ export function usePolygonDraft(onFinish: (points: LatLng[]) => void, color = '#
 
   const finish = useCallback(() => {
     const pts = pointsRef.current;
-    if (pts.length >= 3) onFinish(pts);
+    if (pts.length >= (open ? 2 : 3)) onFinish(pts);
     setPoints([]);
-  }, [onFinish]);
+  }, [onFinish, open]);
 
   const sameAsLast = (p: LatLng): boolean => {
     const last = pointsRef.current[pointsRef.current.length - 1];
@@ -36,7 +44,7 @@ export function usePolygonDraft(onFinish: (points: LatLng[]) => void, color = '#
   useMapEvents({
     click: (e) => {
       const p = fromL(e.latlng);
-      if (!sameAsLast(p)) setPoints((pts) => [...pts, p]);
+      if (!sameAsLast(p) && (accept?.(p) ?? true)) setPoints((pts) => [...pts, p]);
     },
     dblclick: () => finish(),
     mousemove: (e) => setCursor(fromL(e.latlng)),
@@ -55,7 +63,7 @@ export function usePolygonDraft(onFinish: (points: LatLng[]) => void, color = '#
   const preview =
     points.length === 0 ? null : (
       <>
-        {points.length >= 2 && (
+        {!open && points.length >= 2 && (
           <Polygon pane="drafts" positions={points.map(toL)} interactive={false} pathOptions={{ stroke: false, fillColor: color, fillOpacity: 0.2 }} />
         )}
         <Polyline pane="drafts" positions={points.map(toL)} interactive={false} pathOptions={{ color, weight: 2 }} />
@@ -67,9 +75,9 @@ export function usePolygonDraft(onFinish: (points: LatLng[]) => void, color = '#
             key={i}
             pane="drafts"
             center={toL(p)}
-            radius={i === 0 ? 7 : 4}
+            radius={i === 0 && !open ? 7 : 4}
             bubblingMouseEvents={false}
-            eventHandlers={i === 0 ? { click: finish } : undefined}
+            eventHandlers={i === 0 && !open ? { click: finish } : undefined}
             pathOptions={{ color: '#FFFFFF', weight: 2, fillColor: color, fillOpacity: 1 }}
           />
         ))}

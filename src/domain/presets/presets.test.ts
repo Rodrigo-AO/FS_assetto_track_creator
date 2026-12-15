@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { applyPreset, clearPreset } from '../project/actions';
+import { addPassage, applyPreset, clearPassages, clearPreset, removePassage } from '../project/actions';
 import { createEmptyProject } from '../project/types';
 import { circuitPresetById, PRESETS, presetById } from './presets';
 import { mergeSurfacesIni } from './circuit';
@@ -47,6 +47,19 @@ describe('presets', () => {
     const scene = buildScene({ ...p, area: square })!;
     expect(scene.area[0].x).toBeCloseTo(-20, 4);
     expect(scene.area[2].y).toBeCloseTo(20, 4);
+  });
+
+  it('las zonas de paso son de su ubicación: se van al cambiar de ubicación', () => {
+    const hockenheim = circuitPresetById('hockenheim')!;
+    const square = [[-5, -5], [5, -5], [5, 5]].map(([x, y]) => new GeoreferencedProjection(hockenheim.georef).toLatLng({ x, y }));
+    let p = addPassage(applyPreset(createEmptyProject(), hockenheim), square, 'z1');
+    expect(addPassage(p, square.slice(0, 2))).toBe(p); // menos de tres puntos
+    p = { ...p, area: square };
+    expect(buildScene(p)!.passages[0].polygon[1].x).toBeCloseTo(5, 4);
+    expect(applyPreset(p, hockenheim).passages).toHaveLength(1);
+    expect(applyPreset(p, circuitPresetById('montmelo')!).passages).toEqual([]);
+    expect(removePassage(p, 'z1').passages).toEqual([]);
+    expect(clearPassages(p).passages).toEqual([]);
   });
 
   it('la georreferencia de los circuitos es una semejanza casi sin escala', () => {

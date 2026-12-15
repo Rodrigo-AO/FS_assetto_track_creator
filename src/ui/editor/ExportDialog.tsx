@@ -6,7 +6,7 @@ import { useEditorStore } from '../../state/editorStore';
 import { useProjectStore } from '../../state/projectStore';
 import { CloseIcon, ExportIcon } from '../icons';
 import { presetById } from '../../domain/presets/presets';
-import { downloadZip, fetchAcStatus, installTrack, type AcStatus } from './exportService';
+import { cutCircuitPassages, downloadZip, fetchAcStatus, installTrack, type AcStatus, type PassagesResult } from './exportService';
 import { fetchCircuitStatus, fetchPresetManifest, loadCircuitEnvironment, loadPresetEnvironment, requirementText } from './presetService';
 import { useScene } from './sceneContext';
 import { useCircuitCheck } from './useCircuitSurfaces';
@@ -40,21 +40,33 @@ export function ExportDialog() {
   if (preset?.kind === 'circuit' && circuitInstalled === false) errors.push(`Falta el circuito en Assetto Corsa. ${requirementText(preset)}`);
   const warnings = scene ? [...exportWarnings(project, scene), ...(circuitCheck ? circuitCheckWarnings(circuitCheck) : [])] : [];
   const busy = status.kind === 'busy';
+  const circuitPassages = preset?.kind === 'circuit' && (scene?.passages.length ?? 0) > 0;
+  if (circuitPassages) warnings.push('Las zonas de paso solo se aplican con «Instalar en Assetto Corsa»: el ZIP carga el circuito sin cambios.');
 
-  async function build(): Promise<TrackFiles> {
+  const zones = scene?.passages.map((z) => z.polygon) ?? [];
+
+  /** Pista lista para instalar o comprimir; en un circuito, con los kn5 que recortan las zonas de paso. */
+  async function build(target: 'install' | 'zip'): Promise<{ files: TrackFiles; passages: PassagesResult | null }> {
     if (preset?.kind === 'circuit' && scene) {
       setStatus({ kind: 'busy', text: `Leyendo el circuito «${preset.name}» de la instalación de AC…` });
       const circuit = await loadCircuitEnvironment(preset, scene);
+      // Las copias recortadas se escriben en la carpeta de la pista instalada (no caben en el ZIP).
+      let passages: PassagesResult | null = null;
+      if (zones.length && target === 'install') {
+        setStatus({ kind: 'busy', text: 'Quitando las barreras del circuito en las zonas de paso…' });
+        passages = await cutCircuitPassages(preset, zones);
+      }
       setStatus({ kind: 'busy', text: 'Generando el trazado sobre el suelo del circuito…' });
       await new Promise((r) => setTimeout(r, 30));
-      return buildTrackFiles(project, { trackId, perimeterWalls, satellite: null, circuit });
+      const files = buildTrackFiles(project, { trackId, perimeterWalls, satellite: null, circuit: { ...circuit, passageCuts: passages?.cuts } });
+      return { files, passages };
     }
     if (preset?.kind === 'scene') {
       setStatus({ kind: 'busy', text: `Descargando el escenario 3D «${preset.name}»…` });
       const environment = await loadPresetEnvironment(preset.id);
       setStatus({ kind: 'busy', text: 'Generando el trazado sobre el relieve…' });
       await new Promise((r) => setTimeout(r, 30));
-      return buildTrackFiles(project, { trackId, perimeterWalls, satellite: null, preset: environment });
+      return { files: buildTrackFiles(project, { trackId, perimeterWalls, satellite: null, preset: environment }), passages: null };
     }
     let sat = null;
     if (satellite && scene) {
@@ -68,19 +80,24 @@ export function ExportDialog() {
     }
     setStatus({ kind: 'busy', text: 'Generando geometría y kn5…' });
     await new Promise((r) => setTimeout(r, 30)); // deja pintar el estado antes del cálculo
-    return buildTrackFiles(project, { trackId, perimeterWalls, satellite: sat });
+    return { files: buildTrackFiles(project, { trackId, perimeterWalls, satellite: sat }), passages: null };
   }
 
   async function run(target: 'install' | 'zip'): Promise<void> {
     try {
-      const files = await build();
+      const { files, passages } = await build(target);
       if (target === 'zip') {
         downloadZip(files, trackId);
-        setStatus({ kind: 'done', text: `Descargado ${trackId}.zip: descomprímelo en assettocorsa/content/tracks.` });
+        const note = circuitPassages ? ' Las zonas de paso solo se aplican con «Instalar en Assetto Corsa».' : '';
+        setStatus({ kind: 'done', text: `Descargado ${trackId}.zip: descomprímelo en assettocorsa/content/tracks.${note}` });
       } else {
         setStatus({ kind: 'busy', text: 'Instalando en Assetto Corsa…' });
         const path = await installTrack(files, trackId);
-        setStatus({ kind: 'done', text: `Instalado en ${path}. Búscalo en AC o Content Manager como «${project.name}».` });
+        if (passages?.cuts.length && preset?.kind === 'circuit') {
+          setStatus({ kind: 'busy', text: 'Copiando los modelos del circuito sin las barreras…' });
+          await cutCircuitPassages(preset, zones, trackId);
+        }
+        setStatus({ kind: 'done', text: `Instalado en ${path}. Búscalo en AC o Content Manager como «${project.name}».${passagesSummary(passages)}` });
       }
     } catch (e) {
       setStatus({ kind: 'error', text: (e as Error).message });
@@ -166,4 +183,14 @@ export function ExportDialog() {
       </section>
     </div>
   );
+}
+
+/** Resumen de lo que han quitado las zonas de paso de un circuito. */
+function passagesSummary(passages: PassagesResult | null): string {
+  if (!passages) return '';
+  if (!passages.cuts.length) return ' Las zonas de paso no tocan ninguna barrera del circuito.';
+  const mb = passages.cuts.reduce((s, c) => s + c.bytes, 0) / 1e6;
+  const triangles = passages.cuts.reduce((s, c) => s + c.triangles, 0);
+  const files = passages.cuts.map((c) => c.file).join(', ');
+  return ` Zonas de paso: ${triangles} triángulos de barrera quitados; ${files} se cargan desde una copia recortada en la carpeta de la pista (${mb.toFixed(0)} MB).`;
 }
